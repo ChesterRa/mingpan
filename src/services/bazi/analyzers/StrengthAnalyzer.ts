@@ -487,13 +487,11 @@ export class StrengthAnalyzer {
         // Get the previous Jie (major solar term) that marks the start of this month
         const prevJie = lunar.getPrevJie();
         if (prevJie) {
-          // Calculate days from the start of the solar term
+          // 只比较北京民用日期，宿主夏令时会让两个本地零点之间少一小时。
           const termDate = prevJie.getSolar();
-          const currentDate = new Date(solar.getYear(), solar.getMonth() - 1, solar.getDay());
-          const termDateObj = new Date(termDate.getYear(), termDate.getMonth() - 1, termDate.getDay());
-          const daysSinceTermStart = Math.floor(
-            (currentDate.getTime() - termDateObj.getTime()) / (1000 * 60 * 60 * 24)
-          );
+          const currentDay = Date.UTC(solar.getYear(), solar.getMonth() - 1, solar.getDay());
+          const termDay = Date.UTC(termDate.getYear(), termDate.getMonth() - 1, termDate.getDay());
+          const daysSinceTermStart = (currentDay - termDay) / 86_400_000;
           
           // Get commanding elements for this month
           const commanders = MONTH_COMMANDING_ELEMENTS[monthBranch];

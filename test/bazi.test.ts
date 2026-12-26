@@ -10,7 +10,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { BaziService } from '../src/services/bazi/BaziService';
 import { BEIJING_TZ } from '../src/utils/timeNormalization';
 
@@ -21,6 +21,23 @@ beforeAll(() => {
 
 describe('BaziService', () => {
   const baziService = new BaziService({ debug: false });
+
+  it('宿主夏令時間不能推遲辰月司令由癸轉戊的日子', async () => {
+    try {
+      vi.stubEnv('TZ', 'America/Los_Angeles');
+      // 北京 4 月 4 日清明，至 16 日相差 12 個民用日。洛杉磯於 7 日撥快一小時。
+      const service = new BaziService({ debug: false, enableCaching: false });
+      const result = await service.calculate({
+        year: 1996, month: 4, day: 16, hour: 9, minute: 30, gender: 'male',
+        options: { includeEnhanced: true },
+      });
+      expect(result.enhanced?.strengthAnalysis.details).toContainEqual(
+        expect.objectContaining({ item: '月支辰司令戊' }),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   describe('四柱計算', () => {
     it('經典盤例：1992-04-12 07:30 男', async () => {
