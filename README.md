@@ -7,6 +7,8 @@
 
 **命盘（Mingpan）** 是一个开源的中华传统术数 MCP 计算引擎，为 AI 应用提供命理排盘与占卜起卦能力。BaziWei 同时维护可直接使用的官方远程服务。
 
+> **只想看自己的命盘，不想配置 MCP？** 在 [八字微 BaziWei](https://bzwai.com/zh-CN) 填写出生资料，不用注册就能排八字和紫微，每台设备还能免费看一次 AI 解读。
+
 ## 立即使用官方 MCP
 
 将下面的端点添加到支持 Remote MCP / Streamable HTTP 的 AI 客户端：

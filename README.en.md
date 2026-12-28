@@ -4,6 +4,8 @@
 
 An open-source [MCP](https://modelcontextprotocol.io) calculation engine for traditional Chinese metaphysics — **BaZi, Zi Wei Dou Shu, LiuYao, MeiHua YiShu, Da Liu Ren, and Qi Men Dun Jia** — with calendar-grade rigor, so your AI agent can focus on interpretation. BaziWei also operates the official hosted service.
 
+> **Just want to see your own chart, without setting up MCP?** Enter your birth details on [BaziWei](https://bzwai.com/en) for your BaZi and Zi Wei charts, plus one free AI reading per device. No sign-up.
+
 ```text
 https://mingpan.bzwai.com/mcp
 ```
