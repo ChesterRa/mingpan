@@ -13,7 +13,7 @@ import { registerQimenTools } from "./tools/qimenTools";
 import { registerCalendarTools } from "./tools/calendarTools";
 
 export const SERVER_NAME = "mingpan";
-export const SERVER_VERSION = "0.1.11";
+export const SERVER_VERSION = "0.1.12";
 
 export interface MingpanServerOptions {
   /**

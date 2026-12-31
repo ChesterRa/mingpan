@@ -31,7 +31,7 @@ import {
   birthProfileFields,
   normalizeBirthInfo,
   textResult,
-  timezoneNote,
+  chartTimeBasisNote,
   beijingDstNote,
   getYearStemBranch,
 } from './schemas';
@@ -69,7 +69,9 @@ export function registerZiweiTools(server: McpServer): void {
 - 五行局、命主、身主
 - 本命四化（化祿/權/科/忌）
 
-時區說明：默認按北京標準時（UTC+8）排盤；海外出生者請提供 timezone 參數；
+時間基準：不帶 timezone 時，公曆鐘面視作北京標準時（UTC+8）；帶 timezone 時，
+輸入先換算為北京時間，再按北京時間的農曆日期與時辰排盤，不使用出生地經度。
+不同的時間基準可能改變命宮與星曜；發生時區換算時，輸出首行會寫明。
 中國大陸 1986–1991 年夏令時期間記錄的鐘錶時間請以公曆日期傳
 timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸出會附提示）。
 
@@ -98,7 +100,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
     };
 
     const birthDate = new Date(Date.UTC(normalized.year, normalized.month - 1, normalized.day, normalized.hour, normalized.minute));
-    return timezoneNote(sourceTimezone) + beijingDstNote(beijingDst) + renderZiweiText(
+    return chartTimeBasisNote('ziwei', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + renderZiweiText(
       {
         ziwei: result,
         gender: normalized.gender,
@@ -127,7 +129,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
       count: countField,
     },
   }, async (args) => textResult('ziwei_daxian', async () => {
-    const { normalized, beijingDst } = normalizeBirthInfo(args);
+    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
 
     const result = await ziweiService.calculate({
       year: normalized.year, month: normalized.month, day: normalized.day,
@@ -166,7 +168,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
       direction,
     };
 
-    return beijingDstNote(beijingDst) + renderZiweiDaXianList(result.decades.slice(0, args.count), options);
+    return chartTimeBasisNote('ziwei', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + renderZiweiDaXianList(result.decades.slice(0, args.count), options);
   }));
 
   server.registerTool('ziwei_xiaoxian', {
@@ -193,7 +195,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
       endAge: z.number().int().min(1).max(120).describe('End age (nominal age) for the range'),
     },
   }, async (args) => textResult('ziwei_xiaoxian', async () => {
-    const { normalized, beijingDst } = normalizeBirthInfo(args);
+    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
 
     const result = await ziweiService.calculate({
       year: normalized.year, month: normalized.month, day: normalized.day,
@@ -245,7 +247,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
       decades: result.decades,
     };
 
-    return beijingDstNote(beijingDst) + renderZiweiXiaoXianList(minorLimitList, options);
+    return chartTimeBasisNote('ziwei', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + renderZiweiXiaoXianList(minorLimitList, options);
   }));
 
   server.registerTool('ziwei_liunian', {
@@ -269,7 +271,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
       endYear: z.number().int().min(1900).max(2100).describe('End year for the range'),
     },
   }, async (args) => textResult('ziwei_liunian', async () => {
-    const { normalized, beijingDst } = normalizeBirthInfo(args);
+    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
 
     const result = await ziweiService.calculate({
       year: normalized.year, month: normalized.month, day: normalized.day,
@@ -308,7 +310,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
       decades: result.decades,
     };
 
-    return beijingDstNote(beijingDst) + renderZiweiLiuNianList(yearlyList, options);
+    return chartTimeBasisNote('ziwei', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + renderZiweiLiuNianList(yearlyList, options);
   }));
 
   server.registerTool('ziwei_liuyue', {
@@ -333,7 +335,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
       lunarYear: z.number().int().min(1900).max(2100).describe('The lunar year (Gregorian year) to query'),
     },
   }, async (args) => textResult('ziwei_liuyue', async () => {
-    const { normalized, beijingDst } = normalizeBirthInfo(args);
+    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
 
     const result = await ziweiService.calculate({
       year: normalized.year, month: normalized.month, day: normalized.day,
@@ -415,7 +417,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
       currentYearly,
     };
 
-    return beijingDstNote(beijingDst) + renderZiweiLiuYueList(monthlyList, options);
+    return chartTimeBasisNote('ziwei', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + renderZiweiLiuYueList(monthlyList, options);
   }));
 
   server.registerTool('ziwei_liuri', {
@@ -438,7 +440,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
       lunarMonth: z.number().int().min(-12).max(12).describe('Lunar month (1-12, use negative for leap month, e.g. -6 for leap 6th month)'),
     },
   }, async (args) => textResult('ziwei_liuri', async () => {
-    const { normalized, beijingDst } = normalizeBirthInfo(args);
+    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
 
     const result = await ziweiService.calculate({
       year: normalized.year, month: normalized.month, day: normalized.day,
@@ -579,6 +581,6 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
       currentMonthly,
     };
 
-    return beijingDstNote(beijingDst) + renderZiweiLiuRiList(dailyList, options);
+    return chartTimeBasisNote('ziwei', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + renderZiweiLiuRiList(dailyList, options);
   }));
 }

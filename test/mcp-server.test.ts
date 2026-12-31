@@ -67,6 +67,108 @@ describe('MCP 服務器（InMemoryTransport 集成）', () => {
     }
   });
 
+  describe('農曆閏月輸入', () => {
+    const text = async (name: string, args: Record<string, unknown>) => {
+      const res = await client.callTool({ name, arguments: args });
+      return { isError: !!res.isError, text: (res.content as { type: string; text: string }[])[0].text };
+    };
+    const lunar = { year: 2025, month: 6, day: 1, hour: 10, gender: 'male', isLunar: true };
+
+    it('2025 年六月初一與閏六月初一是兩個公曆日，盤也不同', async () => {
+      const plain = await text('bazi_basic', lunar);
+      const leap = await text('bazi_basic', { ...lunar, isLeapMonth: true });
+      expect(plain.text).toContain('公曆：2025-06-25 10:00:00');
+      expect(leap.text).toContain('公曆：2025-07-25 10:00:00');
+      expect(leap.text).toContain('閏六月初一');
+      expect(leap.text).not.toBe(plain.text);
+      // 先用曆法工具轉成公曆再排，結果與直接給閏月相同
+      const viaSolar = await text('bazi_basic', { year: 2025, month: 7, day: 25, hour: 10, gender: 'male' });
+      expect(leap.text).toBe(viaSolar.text);
+    });
+
+    it('紫微同樣區分閏月', async () => {
+      const plain = await text('ziwei_basic', lunar);
+      const leap = await text('ziwei_basic', { ...lunar, isLeapMonth: true });
+      expect(leap.text).toContain('公曆：2025-07-25');
+      expect(leap.text).not.toBe(plain.text);
+    });
+
+    it('該年沒有這個閏月：返回可讀錯誤，不退回普通月份排盤', async () => {
+      const wrongMonth = await text('bazi_basic', { ...lunar, month: 5, isLeapMonth: true });
+      expect(wrongMonth.isError).toBe(true);
+      expect(wrongMonth.text).toContain('農曆 2025 年沒有閏 5 月（該年閏 6 月）');
+      const noLeapYear = await text('bazi_basic', { ...lunar, year: 2024, isLeapMonth: true });
+      expect(noLeapYear.isError).toBe(true);
+      expect(noLeapYear.text).toContain('該年無閏月');
+    });
+
+    it('公曆輸入帶 isLeapMonth 是矛盾輸入，返回錯誤', async () => {
+      const res = await text('bazi_basic', { year: 2025, month: 6, day: 1, hour: 10, gender: 'male', isLeapMonth: true });
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain('isLeapMonth 僅用於農曆輸入');
+    });
+
+    it('接受農曆輸入的 16 個工具都宣告 isLeapMonth；曆法互轉保留自己的閏月語義', async () => {
+      const { tools } = await client.listTools();
+      const props = (name: string) => (tools.find(t => t.name === name)!.inputSchema as { properties: Record<string, unknown> }).properties;
+      const lunarTools = tools.filter(t => 'isLunar' in props(t.name)).map(t => t.name);
+      expect(lunarTools).toHaveLength(16);
+      for (const name of lunarTools) {
+        expect(props(name), name).toHaveProperty('isLeapMonth');
+      }
+      expect(props('calendar_convert')).toHaveProperty('isLeapMonth');
+      expect(props('calendar_convert')).not.toHaveProperty('isLunar');
+      const converted = await text('calendar_convert', { direction: 'lunar2solar', year: 2025, month: 6, day: 1, isLeapMonth: true });
+      expect(converted.text).toContain('**公曆**：2025 年 7 月 25 日');
+    });
+  });
+
+  describe('時區換算時寫明本次的時間基準', () => {
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const res = await client.callTool({ name, arguments: args });
+      expect(res.isError, name).toBeFalsy();
+      return (res.content as { type: string; text: string }[])[0].text;
+    };
+    const ny = { year: 1992, month: 6, day: 15, hour: 20, gender: 'male', timezone: 'America/New_York' };
+
+    it('八字只帶時區：四柱按北京時間，並指出補經度後的基準', async () => {
+      const t = await call('bazi_basic', ny);
+      expect(t.split('\n')[0]).toBe(
+        '> 注：輸入 1992-06-15 20:00（America/New_York）換算為北京時間 1992-06-16 08:00。本次四柱均按北京時間排盤；不同的時間基準可能改變日柱或時柱。提供出生地 longitude 時，日柱、時柱改按出生地真太陽時。'
+      );
+      expect(t).toContain('日柱：癸亥');
+    });
+
+    it('八字帶時區與經度：日柱、時柱按出生地真太陽時', async () => {
+      const t = await call('bazi_basic', { ...ny, longitude: -74 });
+      expect(t.split('\n')[0]).toBe(
+        '> 注：輸入 1992-06-15 20:00（America/New_York）換算為北京時間 1992-06-16 08:00。年柱、月柱與起運按出生時刻對照節氣；日柱、時柱按出生地真太陽時排盤。'
+      );
+      expect(t).toContain('日柱：壬戌');
+    });
+
+    it('紫微：按北京時間的農曆日期與時辰', async () => {
+      const t = await call('ziwei_basic', { ...ny, gender: 'female' });
+      expect(t.split('\n')[0]).toBe(
+        '> 注：輸入 1992-06-15 20:00（America/New_York）換算為北京時間 1992-06-16 08:00。紫微按北京時間的農曆日期與時辰排盤，不使用出生地經度；不同的時間基準可能改變命宮與星曜。'
+      );
+    });
+
+    it('鐘面與北京時間相同時照實說明，不寫成換算', async () => {
+      const t = await call('bazi_basic', { ...ny, timezone: 'Asia/Taipei' });
+      expect(t.split('\n')[0]).toContain('（Asia/Taipei）與北京時間鐘面相同。本次四柱均按北京時間排盤');
+    });
+
+    it('列表工具同樣寫明；未換算或農曆輸入不加這一行', async () => {
+      expect((await call('bazi_dayun', ny)).split('\n')[0]).toContain('換算為北京時間 1992-06-16 08:00。本次四柱均按北京時間排盤');
+      expect((await call('ziwei_daxian', ny)).split('\n')[0]).toContain('紫微按北京時間的農曆日期與時辰排盤');
+      const { timezone: _tz, ...noZone } = ny;
+      expect(await call('bazi_basic', noZone)).not.toContain('時間基準');
+      expect((await call('bazi_basic', noZone)).startsWith('> 注：輸入')).toBe(false);
+      expect((await call('bazi_basic', { year: 1992, month: 5, day: 15, hour: 20, gender: 'male', isLunar: true, timezone: 'America/New_York' })).startsWith('> 注：輸入')).toBe(false);
+    });
+  });
+
   it.each([
     { upperNumber: 1, lowerNumber: 2, yaoNumber: 4, ben: '天澤履', bian: '風澤中孚', hu: '風火家人' },
     { upperNumber: 1, lowerNumber: 2, yaoNumber: 6, ben: '天澤履', bian: '兌為澤', hu: '風火家人' },

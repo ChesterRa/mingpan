@@ -10,7 +10,7 @@
  * 4. 零額外依賴：時區換算基於 Intl.DateTimeFormat（宿主環境無關，跨機器確定性）
  */
 
-import { Lunar } from 'lunar-javascript';
+import { Lunar, LunarYear } from 'lunar-javascript';
 
 // ============================================
 // Constants
@@ -30,6 +30,8 @@ export interface BirthDateTimeInput {
   hour: number;
   minute?: number;
   isLunar?: boolean;
+  /** 農曆輸入時，所給月份是否為閏月 */
+  isLeapMonth?: boolean;
   /** IANA 時區名（公曆輸入的所在時區），默認北京時間 */
   timezone?: string;
 }
@@ -226,9 +228,22 @@ export function normalizeBirthDateTime(input: BirthDateTimeInput): NormalizedBir
 
   let solar = { year: input.year, month: input.month, day: input.day, hour: input.hour, minute };
 
+  // 閏月只對農曆輸入有意義；公曆輸入帶上它是自相矛盾，不默默忽略
+  if (input.isLeapMonth && !isLunarInput) {
+    throw new Error('isLeapMonth 僅用於農曆輸入，請同時設 isLunar: true；公曆日期不需要此參數');
+  }
+
   // 農曆輸入：轉換為公曆（曆法日期無時區語義）
   if (isLunarInput) {
-    const lunar = Lunar.fromYmd(input.year, input.month, input.day);
+    if (input.isLeapMonth) {
+      const leapMonth = LunarYear.fromYear(input.year).getLeapMonth();
+      if (leapMonth !== input.month) {
+        throw new Error(
+          `農曆 ${input.year} 年沒有閏 ${input.month} 月（該年${leapMonth ? `閏 ${leapMonth} 月` : '無閏月'}）`
+        );
+      }
+    }
+    const lunar = Lunar.fromYmd(input.year, input.isLeapMonth ? -input.month : input.month, input.day);
     const s = lunar.getSolar();
     solar = { year: s.getYear(), month: s.getMonth(), day: s.getDay(), hour: input.hour, minute };
     return { ...solar, isLunarInput };

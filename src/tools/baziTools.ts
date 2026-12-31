@@ -30,7 +30,7 @@ import {
   baseBirthInfoFields,
   normalizeBirthInfo,
   textResult,
-  timezoneNote,
+  chartTimeBasisNote,
   beijingDstNote,
   parseGanzhiYear,
   parseGanzhiMonth,
@@ -69,11 +69,13 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 - 日柱旬空
 - 公曆/農曆出生日期對照
 
-時區說明：默認按北京標準時（UTC+8）排盤；海外出生者請提供 timezone 參數，
-系統將換算為北京時間後計算；中國大陸 1986–1991 年夏令時期間記錄的
-鐘錶時間請以公曆日期傳 timezone: "Asia/Shanghai"（農曆輸入不做時區換算；
-未做換算時輸出會附提示）；
-可提供 longitude（出生地經度）做真太陽時校正：日柱、時柱（含 23:00 換日）依真太陽時；年柱、月柱與起運依出生時刻對照節氣，不受經度影響。
+時間基準（三種輸入得到的盤可能不同）：
+- 公曆輸入不帶 timezone 也不帶 longitude：鐘面視作北京標準時（UTC+8），四柱按此排。
+- 公曆輸入帶 timezone、不帶 longitude：輸入先換算為北京時間，四柱均按北京時間排。
+- 帶 longitude（出生地經度）：年柱、月柱與起運依出生時刻對照節氣；日柱、時柱（含 23:00 換日）依出生地真太陽時。可與 timezone 並用；不帶 timezone 時鐘面仍先視作 UTC+8。
+不同的時間基準可能改變日柱或時柱；發生時區換算時，輸出首行會寫明本次採用的基準。
+中國大陸 1986–1991 年夏令時期間記錄的鐘錶時間請以公曆日期傳 timezone: "Asia/Shanghai"
+（農曆輸入不做時區換算；未做換算時輸出會附提示）。
 
 定位說明：本工具只負責確定性排盤（干支、藏干、十神）。
 五行強弱、格局、用神、神煞等屬解讀層，無權威統一口徑，
@@ -105,7 +107,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       { includePersonal: false, includeLocation: !!normalized.longitude }
     );
 
-    return timezoneNote(sourceTimezone) + beijingDstNote(beijingDst) + text;
+    return chartTimeBasisNote('bazi', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + text;
   }));
 
   server.registerTool('bazi_dayun', {
@@ -126,7 +128,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       count: countField,
     },
   }, async (args) => textResult('bazi_dayun', async () => {
-    const { normalized, beijingDst } = normalizeBirthInfo(args);
+    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
 
     const result = await baziService.calculate({
       year: normalized.year, month: normalized.month, day: normalized.day,
@@ -165,7 +167,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       startYear,
     };
 
-    return beijingDstNote(beijingDst) + renderBaziDaYunList(daYunList.slice(0, args.count), options);
+    return chartTimeBasisNote('bazi', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + renderBaziDaYunList(daYunList.slice(0, args.count), options);
   }));
 
   server.registerTool('bazi_liunian', {
@@ -186,7 +188,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       endYear: z.number().int().min(1900).max(2100).describe('End year for the range'),
     },
   }, async (args) => textResult('bazi_liunian', async () => {
-    const { normalized, beijingDst } = normalizeBirthInfo(args);
+    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
 
     const result = await baziService.calculate({
       year: normalized.year, month: normalized.month, day: normalized.day,
@@ -225,7 +227,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       daYunList,
     };
 
-    return beijingDstNote(beijingDst) + renderBaziLiuNianList(liuNianList, options);
+    return chartTimeBasisNote('bazi', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + renderBaziLiuNianList(liuNianList, options);
   }));
 
   server.registerTool('bazi_liuyue', {
@@ -249,7 +251,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       ganzhiYear: ganzhiYearField.describe("The year to query (either GanZhi string like '乙巳' or Gregorian year like 2025)"),
     },
   }, async (args) => textResult('bazi_liuyue', async () => {
-    const { normalized, beijingDst } = normalizeBirthInfo(args);
+    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
     const { year: gregorianYear, ganzhi: ganzhiYear } = parseGanzhiYear(args.ganzhiYear);
 
     const result = await baziService.calculate({
@@ -326,7 +328,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       currentLiuNian,
     };
 
-    return beijingDstNote(beijingDst) + renderBaziLiuYueList(liuYueList, options);
+    return chartTimeBasisNote('bazi', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + renderBaziLiuYueList(liuYueList, options);
   }));
 
   server.registerTool('bazi_liuri', {
@@ -349,7 +351,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       ]).describe('The month to query (either GanZhi string or month number 1-12)'),
     },
   }, async (args) => textResult('bazi_liuri', async () => {
-    const { normalized, beijingDst } = normalizeBirthInfo(args);
+    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
     const { year: gregorianYear, ganzhi: ganzhiYear } = parseGanzhiYear(args.ganzhiYear);
     const monthNum = parseGanzhiMonth(args.ganzhiMonth);
 
@@ -439,6 +441,6 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       currentLiuYue,
     };
 
-    return beijingDstNote(beijingDst) + renderBaziLiuRiList(liuRiList, options);
+    return chartTimeBasisNote('bazi', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + renderBaziLiuRiList(liuRiList, options);
   }));
 }

@@ -229,7 +229,8 @@ describe('MCP 出口：bazi_basic / bazi_dayun', () => {
     const args = { year: 2025, month: 9, day: 7, hour: 16, minute: 56, gender: 'male', timezone: 'Asia/Shanghai', count: 8 };
     const without = await text('bazi_dayun', args);
     const withLon = await text('bazi_dayun', { ...args, longitude: 106.55 });
-    const luckLines = (t: string) => t.split('\n').filter((l) => /起運|大運方向|^\s*\d|歲/.test(l));
+    // 首行的時間基準提示隨是否帶經度而不同，不屬於大運內容
+    const luckLines = (t: string) => t.split('\n').filter((l) => !l.startsWith('>') && /起運|大運方向|^\s*\d|歲/.test(l));
     // 起運歲數 = 交運公曆年 − 出生公曆年 + 1（虛歲）；本例出生約 8 小時後即交運
     expect(without).toContain('起運年齡：1虛歲（2025年起運）');
     expect(luckLines(withLon)).toEqual(luckLines(without));

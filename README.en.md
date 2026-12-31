@@ -73,9 +73,10 @@ Lines are numbered 1–6 from bottom to top. The changed hexagram flips the movi
 ## Documentation
 
 - [README（简体中文 · authoritative）](README.md) — full parameter reference, calendar conventions, version history
+- [v0.1.12 release notes (Chinese)](docs/release-notes-0.1.12.md)
 - [v0.1.11 release notes (Chinese)](docs/release-notes-0.1.11.md)
 - [v0.1.10 release notes (Chinese)](docs/release-notes-0.1.10.md)
 - [v0.1.9 release notes (Chinese)](docs/release-notes-0.1.9.md)
 - [v0.1.8 release notes (Chinese)](docs/release-notes-0.1.8.md)
 
-Apache-2.0 · This is a condensed edition; the Chinese README is the single source of truth. Last synced: **v0.1.11**
+Apache-2.0 · This is a condensed edition; the Chinese README is the single source of truth. Last synced: **v0.1.12**

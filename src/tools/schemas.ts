@@ -48,11 +48,14 @@ export const hourField = z.number().int().min(0).max(23).describe('時 0-23');
 export const minuteField = z.number().int().min(0).max(59).optional().default(0).describe('分 0-59，默認 0');
 export const genderField = z.enum(['male', 'female']).describe('性別（影響大運順逆）');
 export const longitudeField = z.number().min(-180).max(180).optional().describe(
-  '八字出生地經度（可選）。提供時，日柱、時柱按出生地真太陽時排算，23:00 換日；年柱、月柱與起運按出生時刻對照節氣，不受經度影響。'
+  '八字出生地經度（可選）。提供時，日柱、時柱按出生地真太陽時排算，23:00 換日；年柱、月柱與起運按出生時刻對照節氣，不受經度影響。未提供時，日柱、時柱按北京時間排（帶 timezone 時為換算後的北京時間）。'
 );
 export const nameField = z.string().optional().describe('命主姓名（可選）');
 
 export const isLunarField = z.boolean().optional().default(false).describe('輸入日期是否為農曆，默認公曆');
+export const isLeapMonthField = z.boolean().optional().default(false).describe(
+  '農曆輸入時，所給月份是否為閏月（如閏六月傳 month: 6, isLeapMonth: true）。僅在 isLunar 為 true 時使用；該年沒有這個閏月時返回錯誤'
+);
 
 export const timezoneField = z.string().optional().describe(
   'IANA 時區名（如 America/New_York）。默認按北京標準時（UTC+8）排盤，不扣夏令時；中國大陸 1986–1991 年夏令時期間記錄的鐘錶時間請傳 Asia/Shanghai。設置後輸入時間按此時區換算為北京時間排盤。農曆輸入不做時區換算，需要換算時請改傳公曆日期'
@@ -66,6 +69,7 @@ export const birthTimeFields = {
   hour: hourField,
   minute: minuteField,
   isLunar: isLunarField,
+  isLeapMonth: isLeapMonthField,
   timezone: timezoneField,
 };
 
@@ -90,6 +94,7 @@ export interface NormalizableBirthInfo {
   hour: number;
   minute?: number;
   isLunar?: boolean;
+  isLeapMonth?: boolean;
   timezone?: string;
 }
 
@@ -118,6 +123,7 @@ export function normalizeBirthInfo<T extends NormalizableBirthInfo>(input: T): N
     hour: input.hour,
     minute: input.minute,
     isLunar: input.isLunar,
+    isLeapMonth: input.isLeapMonth,
     timezone: input.timezone,
   });
 
@@ -130,6 +136,7 @@ export function normalizeBirthInfo<T extends NormalizableBirthInfo>(input: T): N
       hour: normalized.hour,
       minute: normalized.minute,
       isLunar: false, // 歸一化後一律為公曆（北京時間）
+      isLeapMonth: false,
       timezone: undefined,
     },
     isLunarInput: normalized.isLunarInput,
@@ -189,6 +196,32 @@ export function timezoneNote(sourceTimezone?: string, isLunarInput?: boolean): s
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 const formatWallClock = (w: WallClock): string =>
   `${w.year}-${pad2(w.month)}-${pad2(w.day)} ${pad2(w.hour)}:${pad2(w.minute)}`;
+
+/**
+ * 命盤工具的時間基準提示（僅當發生時區換算時輸出）。
+ * 寫明輸入鐘面、換算後的北京時間，以及本次排盤依哪個時間，
+ * 讓讀到結果的人知道換一種基準可能得到不同的日柱、時柱或宮位。
+ */
+export function chartTimeBasisNote(
+  system: 'bazi' | 'ziwei',
+  input: { year: number; month: number; day: number; hour: number; minute?: number; longitude?: number },
+  beijing: { year: number; month: number; day: number; hour: number; minute?: number },
+  sourceTimezone?: string
+): string {
+  if (!sourceTimezone) return '';
+  const clock = (w: { year: number; month: number; day: number; hour: number; minute?: number }): string =>
+    formatWallClock({ ...w, minute: w.minute ?? 0 });
+  const lead = clock(input) === clock(beijing)
+    ? `> 注：輸入 ${clock(input)}（${sourceTimezone}）與北京時間鐘面相同。`
+    : `> 注：輸入 ${clock(input)}（${sourceTimezone}）換算為北京時間 ${clock(beijing)}。`;
+  if (system === 'ziwei') {
+    return `${lead}紫微按北京時間的農曆日期與時辰排盤，不使用出生地經度；不同的時間基準可能改變命宮與星曜。\n\n`;
+  }
+  if (input.longitude !== undefined) {
+    return `${lead}年柱、月柱與起運按出生時刻對照節氣；日柱、時柱按出生地真太陽時排盤。\n\n`;
+  }
+  return `${lead}本次四柱均按北京時間排盤；不同的時間基準可能改變日柱或時柱。提供出生地 longitude 時，日柱、時柱改按出生地真太陽時。\n\n`;
+}
 const formatMonthDay = ([month, day]: [number, number]): string => `${pad2(month)}-${pad2(day)}`;
 
 /**
