@@ -5,6 +5,7 @@
 
 import { IztroAdapter } from '../../../core/ziwei/IztroAdapter';
 import { Lunar } from 'lunar-javascript';
+import { errorName } from '../../../shared/logger';
 
 export interface MonthlyInfo {
   year: number;
@@ -101,7 +102,7 @@ export class MonthlyCalculator {
         endDate: new Date(Date.UTC(lastDay.getYear(), lastDay.getMonth() - 1, lastDay.getDay()))
       };
     } catch (error) {
-      console.error('计算流月失败:', error);
+      console.error('计算流月失败:', errorName(error));
       return null;
     }
   }

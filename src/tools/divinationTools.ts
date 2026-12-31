@@ -14,6 +14,7 @@ import { renderMeihuaText } from '../output/meihuaTextRenderer';
 import { DaliurenService } from '../services/daliuren/DaliurenService';
 import { renderDaliurenText } from '../output/daliurenTextRenderer';
 import {
+  READ_ONLY_TOOL,
   birthTimeFields,
   yearField,
   monthField,
@@ -38,6 +39,7 @@ export function registerDivinationTools(server: McpServer): void {
 
   server.registerTool('liuyao_basic', {
     title: '六爻排盤',
+    annotations: READ_ONLY_TOOL,
     description: `六爻排盤（基礎排盤）。
 
 輸入六個爻值和起卦時間，返回完整的六爻盤面：
@@ -85,6 +87,7 @@ export function registerDivinationTools(server: McpServer): void {
 
   server.registerTool('meihua_basic', {
     title: '梅花易數排盤',
+    annotations: READ_ONLY_TOOL,
     description: `梅花易數排盤（基礎排盤）。
 
 支持兩種起卦方式：
@@ -158,6 +161,7 @@ export function registerDivinationTools(server: McpServer): void {
 
   server.registerTool('daliuren_basic', {
     title: '大六壬排盤',
+    annotations: READ_ONLY_TOOL,
     description: `大六壬排盤（基礎排盤）。
 
 大六壬是中國古老三大占卜術之一，與奇門遁甲、太乙神數並稱三式。

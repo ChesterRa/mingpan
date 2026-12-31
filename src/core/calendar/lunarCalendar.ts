@@ -1,5 +1,6 @@
 // 农历转换模块 - 基于lunar-javascript库
 import { Solar, Lunar } from 'lunar-javascript';
+import { errorName } from '../../shared/logger';
 
 
 export interface LunarDate {
@@ -67,7 +68,7 @@ export class LunarCalendarService {
         solarTerms: []  // Temporarily removed to avoid errors
       };
     } catch (error) {
-      console.error('农历转换错误:', error);
+      console.error('农历转换错误:', errorName(error));
       throw new Error('农历转换失败');
     }
   }
@@ -89,7 +90,7 @@ export class LunarCalendarService {
 
       return new Date(Date.UTC(solar.getYear(), solar.getMonth() - 1, solar.getDay()));
     } catch (error) {
-      console.error('公历转换错误:', error);
+      console.error('公历转换错误:', errorName(error));
       throw new Error('公历转换失败');
     }
   }
@@ -144,7 +145,7 @@ export class LunarCalendarService {
         lunarDate: this.solarToLunar(year, month, day)
       };
     } catch (error) {
-      console.error('八字信息获取错误:', error);
+      console.error('八字信息获取错误:', errorName(error));
       throw new Error('八字信息获取失败');
     }
   }
@@ -225,7 +226,7 @@ export class LunarCalendarService {
       
       return results.sort((a, b) => a.date.getTime() - b.date.getTime());
     } catch (error) {
-      console.error('获取节气列表错误:', error);
+      console.error('获取节气列表错误:', errorName(error));
       return [];
     }
   }

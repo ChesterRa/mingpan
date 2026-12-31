@@ -82,6 +82,9 @@ stdio 可执行入口。工作流发布通过验证的同一份 tarball。npm 12
 `npm-shrinkwrap.json`，所以锁定的依赖随包附带，而不是只附带锁文件。开发与 Worker
 构建仍使用仓库的 `package.json` 与 `package-lock.json`，两者都不声明打包。
 
+npm 发布成功后，同一工作流的 `announce` 任务用 `docs/release-notes-<版本号>.md` 建立 GitHub
+Releases 页，并以 OIDC 更新 MCP Registry 的登记。它失败时只重跑这个任务，不影响已发布的包。
+
 仓库的 `deploy-worker.yml` 仅在 `v*` tag 或手动触发时运行，不设定时任务。
 配置以下仓库 secrets：
 

@@ -17,6 +17,7 @@ import { IztroAdapter } from '../../../core/ziwei/IztroAdapter';
 import { MutagenCore } from '../../../core/ziwei/MutagenCore';
 import { calculateNominalAge } from '../../../utils/ageCalculator';
 import { nowBeijingParts } from '../../../utils/wallTime';
+import { errorName } from '../../../shared/logger';
 
 export class DecadeCalculator {
   /**
@@ -172,7 +173,7 @@ export class DecadeCalculator {
           };
         }
       } catch (error) {
-        console.error('Failed to get enhanced decade info:', error);
+        console.error('Failed to get enhanced decade info:', errorName(error));
       }
       
       return decade;

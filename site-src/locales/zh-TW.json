@@ -181,5 +181,44 @@
   },
   "footer": {
     "tagline": "Open-source Chinese metaphysics MCP"
+  },
+  "privacy": {
+    "footerLink": "隱私說明",
+    "title": "隱私說明",
+    "metaDescription": "Mingpan 官方遠端 MCP 服務如何處理排盤請求：不需要帳號，不保存出生參數與結果。",
+    "updatedLabel": "最後更新",
+    "updated": "2027-01-01",
+    "backHome": "回到 Mingpan 首頁",
+    "intro": "這一頁說明 Mingpan 官方遠端服務（mingpan.bzwai.com/mcp）與本網站怎麼處理資料。服務只做計算，不需要帳號或 API Key。",
+    "sections": [
+      {
+        "title": "處理哪些資料",
+        "body": "你的 AI 客戶端呼叫工具時，會送來出生或起卦參數：日期、時間、性別，以及你選填的姓名、時區、經度。這些參數只用來完成當次計算，在記憶體中處理。結果回傳之後，Mingpan 不保存參數或結果，也不建立個人命盤資料庫。"
+      },
+      {
+        "title": "頻率限制",
+        "body": "為了防止濫用，/mcp 的 POST 請求按來源 IP 位址限流，設定值是每分鐘 60 次。"
+      },
+      {
+        "title": "技術紀錄",
+        "body": "服務會記錄工具名稱、耗時、錯誤類別或代碼等技術資訊，部分警告可能含有所查的年份或干支。排盤時不把姓名、完整的出生日期時間、地點或整份命盤寫進紀錄。"
+      },
+      {
+        "title": "經手的服務",
+        "body": "官方遠端服務運行在 Cloudflare Workers 上，Cloudflare 會依它自己的政策處理連線層的技術資料，例如 IP 位址。你使用的 AI 客戶端如何處理對話內容與工具結果，依該客戶端的政策。"
+      },
+      {
+        "title": "本網站",
+        "body": "本網站頁面不設 Cookie，也不載入第三方腳本。"
+      },
+      {
+        "title": "不想讓資料離開裝置",
+        "body": "可以改用本機 stdio 版，計算在你的電腦上完成。若你的 AI 客戶端使用雲端模型，排盤結果仍可能傳到該模型的服務。"
+      },
+      {
+        "title": "聯絡",
+        "body": "對這份說明有疑問，或發現實際行為與說明不符，請到 GitHub 的 Issues 提出。Issues 是公開的，請不要貼上出生資料。"
+      }
+    ]
   }
 }

@@ -11,6 +11,7 @@
 import { IztroAdapter } from '../../../core/ziwei/IztroAdapter';
 import { Palace, EARTHLY_BRANCHES, HEAVENLY_STEMS } from '../types';
 import { calculateNominalAge } from '../../../utils/ageCalculator';
+import { errorName } from '../../../shared/logger';
 
 export interface MinorLimitInfo {
   age: number;
@@ -55,7 +56,7 @@ export class MinorLimitCalculator {
         mutagen: age.mutagen || []
       };
     } catch (error) {
-      console.error('计算小限失败:', error);
+      console.error('计算小限失败:', errorName(error));
       return null;
     }
   }

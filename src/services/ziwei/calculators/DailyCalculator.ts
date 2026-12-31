@@ -4,6 +4,7 @@
  */
 
 import { IztroAdapter } from '../../../core/ziwei/IztroAdapter';
+import { errorName } from '../../../shared/logger';
 
 export interface DailyInfo {
   year: number;
@@ -52,7 +53,7 @@ export class DailyCalculator {
         date: new Date(year, month - 1, day)
       };
     } catch (error) {
-      console.error('计算流日失败:', error);
+      console.error('计算流日失败:', errorName(error));
       return null;
     }
   }

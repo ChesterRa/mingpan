@@ -26,6 +26,7 @@ import {
   BaziListOptions,
 } from '../output/listTextRenderer';
 import {
+  READ_ONLY_TOOL,
   baseBirthInfoFields,
   normalizeBirthInfo,
   textResult,
@@ -57,6 +58,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 
   server.registerTool('bazi_basic', {
     title: '八字基礎排盤',
+    annotations: READ_ONLY_TOOL,
     description: `計算八字四柱（基礎排盤）。
 
 輸入出生時間，返回由節氣與曆法精確推算的確定性結果：
@@ -108,6 +110,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 
   server.registerTool('bazi_dayun', {
     title: '八字大運列表',
+    annotations: READ_ONLY_TOOL,
     description: `八字大運列表。
 
 返回命主一生的大運週期（十年一運）：
@@ -167,6 +170,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 
   server.registerTool('bazi_liunian', {
     title: '八字流年列表',
+    annotations: READ_ONLY_TOOL,
     description: `八字流年列表。
 
 返回指定年份範圍內的流年信息：
@@ -226,6 +230,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 
   server.registerTool('bazi_liuyue', {
     title: '八字流月列表',
+    annotations: READ_ONLY_TOOL,
     description: `八字流月列表。
 
 重要：八字流月使用【節氣月】，非農曆月！
@@ -326,6 +331,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 
   server.registerTool('bazi_liuri', {
     title: '八字流日列表',
+    annotations: READ_ONLY_TOOL,
     description: `八字流日列表。
 
 返回指定月份內的每日運勢（含上下文）：

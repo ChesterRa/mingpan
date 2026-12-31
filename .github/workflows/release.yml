@@ -42,3 +42,38 @@ jobs:
       # OIDC 自动认证（无需任何 npm token；公共仓库自动附带 provenance 证明）
       - name: Publish verified tarball
         run: npm publish --access public "$RUNNER_TEMP/mingpan-${GITHUB_REF_NAME#v}.tgz"
+
+  # npm 发布成功后再做；失败时只重跑这个 job，不影响已发布的包
+  announce:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # 建立 Releases 页
+      id-token: write   # 以 OIDC 登录 MCP Registry，无需 token
+    env:
+      # 升级时版本与校验和一起换
+      MCP_PUBLISHER_VERSION: v1.8.28
+      MCP_PUBLISHER_SHA256: 8ba42ca239ce11eea875c006dd258e7992ee0bbac2ebc8adcb3a5aeeb9493943
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Create the GitHub release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          published=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft | not' 2> /dev/null || true)
+          [ "$published" = true ] && exit 0
+          tail -n +3 "docs/release-notes-${GITHUB_REF_NAME#v}.md" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: Update the MCP Registry entry
+        run: |
+          curl --fail --location --silent --show-error --output "$RUNNER_TEMP/publisher.tgz" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$MCP_PUBLISHER_SHA256  $RUNNER_TEMP/publisher.tgz" | sha256sum --check
+          tar xzf "$RUNNER_TEMP/publisher.tgz" -C "$RUNNER_TEMP" mcp-publisher
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish --skip-existing

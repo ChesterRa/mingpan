@@ -44,9 +44,38 @@ describe('Mingpan 产品站静态资产', () => {
     }
   });
 
-  it('sitemap 只发布四个 canonical 语言入口', async () => {
+  it.each(pages)('$lang 隐私说明页：独立网址、首页可达、与服务实际行为一致', async (page) => {
+    const dir = path.dirname(page.file);
+    const html = await readFile(path.join(root, dir, 'privacy/index.html'), 'utf8');
+    const home = await readFile(path.join(root, page.file), 'utf8');
+    const homePath = page.canonical === origin ? '/' : `${page.canonical.slice(origin.length)}/`;
+    expect(html).toContain(`<html lang="${page.lang}">`);
+    expect(html).toContain(`<link rel="canonical" href="${page.canonical}/privacy/">`);
+    expect(html.match(/<h1>/g)).toHaveLength(1);
+    expect(html.match(/<h2>/g)).toHaveLength(7);
+    expect(html).toContain('/mcp');
+    expect(html).toContain('60');
+    expect(html).toContain('Cloudflare Workers');
+    expect(html).toContain('https://github.com/ChesterRa/mingpan/issues');
+    expect(html).not.toMatch(/<script|data-copy/);
+    expect(home).toContain(`href="${homePath}privacy/"`);
+    // 语言菜单留在隐私页内，不把读者送回首页
+    for (const other of pages) {
+      const otherPath = other.canonical === origin ? '/' : `${other.canonical.slice(origin.length)}/`;
+      expect(html).toContain(`href="${otherPath}privacy/" hreflang="${other.lang}"`);
+    }
+  });
+
+  it('隐私页写的每分钟次数与线上限流配置相同', async () => {
+    const wrangler = await readFile(path.join(root, 'wrangler.toml'), 'utf8');
+    expect(wrangler).toMatch(/\[ratelimits\.simple\]\s+limit = 60\s+period = 60/);
+  });
+
+  it('sitemap 只发布四个语言入口与各自的隐私说明页', async () => {
     const sitemap = await readFile(path.join(root, 'site/sitemap.xml'), 'utf8');
-    expect(sitemap.match(/<url>/g)).toHaveLength(4);
+    expect(sitemap.match(/<url>/g)).toHaveLength(8);
+    expect(sitemap).toContain(`<loc>${origin}/privacy/</loc>`);
+    expect(sitemap).toContain(`<loc>${origin}/ja/privacy/</loc>`);
     expect(sitemap).toContain(`<loc>${origin}</loc>`);
     expect(sitemap).toContain(`<loc>${origin}/zh-CN</loc>`);
     expect(sitemap).toContain(`<loc>${origin}/en</loc>`);

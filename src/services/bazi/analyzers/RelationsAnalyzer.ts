@@ -437,7 +437,7 @@ export class RelationsAnalyzer {
       }
     }
 
-    // Ungrateful punishment (無恩之刑): 子-卯
+    // Uncivilized punishment (無禮之刑): 子-卯
     const zi = branches.find(b => b.branch === '子');
     const mao = branches.find(b => b.branch === '卯');
     if (zi && mao) {
@@ -450,16 +450,16 @@ export class RelationsAnalyzer {
         branches: [zi.branch, mao.branch],
         positions: [zi.position, mao.position],
         type: 'threePunishment',
-        subtype: 'ungratefulPunishment',
+        subtype: 'uncivilizedPunishment',
         impact: '负面',
         strength: this.applyPositionModifier(8, positionType),
-        description: '子卯無恩之刑',
+        description: '子卯無禮之刑',
         positionType,
         spacing
       });
     }
 
-    // Bullying punishment (恃勢之刑): 寅巳相刑, 巳申相刑, 申寅相刑
+    // Ungrateful punishment (無恩之刑): 寅巳相刑, 巳申相刑, 申寅相刑
     const yin = branches.find(b => b.branch === '寅');
     const si = branches.find(b => b.branch === '巳');
     const shen = branches.find(b => b.branch === '申');
@@ -475,10 +475,10 @@ export class RelationsAnalyzer {
         branches: [yin.branch, si.branch],
         positions: [yin.position, si.position],
         type: 'threePunishment',
-        subtype: 'bullyingPunishment',
+        subtype: 'ungratefulPunishment',
         impact: '负面',
         strength: this.applyPositionModifier(8, positionType),
-        description: '寅巳恃勢之刑',
+        description: '寅巳無恩之刑',
         positionType,
         spacing
       });
@@ -494,10 +494,10 @@ export class RelationsAnalyzer {
         branches: [si.branch, shen.branch],
         positions: [si.position, shen.position],
         type: 'threePunishment',
-        subtype: 'bullyingPunishment',
+        subtype: 'ungratefulPunishment',
         impact: '负面',
         strength: this.applyPositionModifier(8, positionType),
-        description: '巳申恃勢之刑',
+        description: '巳申無恩之刑',
         positionType,
         spacing
       });
@@ -513,16 +513,16 @@ export class RelationsAnalyzer {
         branches: [shen.branch, yin.branch],
         positions: [shen.position, yin.position],
         type: 'threePunishment',
-        subtype: 'bullyingPunishment',
+        subtype: 'ungratefulPunishment',
         impact: '负面',
         strength: this.applyPositionModifier(8, positionType),
-        description: '申寅恃勢之刑',
+        description: '申寅無恩之刑',
         positionType,
         spacing
       });
     }
 
-    // Uncivilized punishment (無禮之刑): 丑戌相刑, 戌未相刑, 未丑相刑
+    // Bullying punishment (恃勢之刑): 丑戌相刑, 戌未相刑, 未丑相刑
     const chou = branches.find(b => b.branch === '丑');
     const xu = branches.find(b => b.branch === '戌');
     const wei = branches.find(b => b.branch === '未');
@@ -538,10 +538,10 @@ export class RelationsAnalyzer {
         branches: [chou.branch, xu.branch],
         positions: [chou.position, xu.position],
         type: 'threePunishment',
-        subtype: 'uncivilizedPunishment',
+        subtype: 'bullyingPunishment',
         impact: '负面',
         strength: this.applyPositionModifier(7, positionType),
-        description: '丑戌無禮之刑',
+        description: '丑戌恃勢之刑',
         positionType,
         spacing
       });
@@ -557,10 +557,10 @@ export class RelationsAnalyzer {
         branches: [xu.branch, wei.branch],
         positions: [xu.position, wei.position],
         type: 'threePunishment',
-        subtype: 'uncivilizedPunishment',
+        subtype: 'bullyingPunishment',
         impact: '负面',
         strength: this.applyPositionModifier(7, positionType),
-        description: '戌未無禮之刑',
+        description: '戌未恃勢之刑',
         positionType,
         spacing
       });
@@ -576,10 +576,10 @@ export class RelationsAnalyzer {
         branches: [wei.branch, chou.branch],
         positions: [wei.position, chou.position],
         type: 'threePunishment',
-        subtype: 'uncivilizedPunishment',
+        subtype: 'bullyingPunishment',
         impact: '负面',
         strength: this.applyPositionModifier(7, positionType),
-        description: '未丑無禮之刑',
+        description: '未丑恃勢之刑',
         positionType,
         spacing
       });

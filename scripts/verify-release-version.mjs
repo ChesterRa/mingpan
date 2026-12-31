@@ -28,4 +28,11 @@ if (
   throw new Error("MCP Registry npm metadata must match package.json name and version");
 }
 
+// docs/ is ignored by Git, so a new note is easy to leave out; the release page is built from it.
+const notes = await readFile(path.join(rootDir, `docs/release-notes-${manifest.version}.md`), "utf8")
+  .catch(() => { throw new Error(`docs/release-notes-${manifest.version}.md is missing from this commit`); });
+if (!notes.startsWith(`# ${tag}\n\n`) || !notes.slice(tag.length + 4).trim()) {
+  throw new Error(`Release notes must start with "# ${tag}", an empty line and then the text`);
+}
+
 console.log(`Release version verified: ${tag}`);

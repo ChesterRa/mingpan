@@ -54,6 +54,19 @@ describe('MCP 服務器（InMemoryTransport 集成）', () => {
     }
   });
 
+  it('工具清單：每個工具都帶顯示名稱與唯讀標註', async () => {
+    const { tools } = await client.listTools();
+    for (const tool of tools) {
+      expect(tool.title?.trim().length ?? 0, `${tool.name} 缺 title`).toBeGreaterThan(0);
+      expect(tool.name.length, `${tool.name} 名稱過長`).toBeLessThanOrEqual(64);
+      expect(tool.annotations, `${tool.name} 缺 annotations`).toEqual({
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      });
+    }
+  });
+
   it.each([
     { upperNumber: 1, lowerNumber: 2, yaoNumber: 4, ben: '天澤履', bian: '風澤中孚', hu: '風火家人' },
     { upperNumber: 1, lowerNumber: 2, yaoNumber: 6, ben: '天澤履', bian: '兌為澤', hu: '風火家人' },

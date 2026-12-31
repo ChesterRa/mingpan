@@ -2,7 +2,7 @@
 
 **简体中文（主文档）** | [English](README.en.md) | [日本語](README.ja.md)
 
-[![Version](https://img.shields.io/badge/version-0.1.10-blue.svg)](https://github.com/ChesterRa/mingpan)
+[![Version](https://img.shields.io/badge/version-0.1.11-blue.svg)](https://github.com/ChesterRa/mingpan)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
 
 **命盘（Mingpan）** 是一个开源的中华传统术数 MCP 计算引擎，为 AI 应用提供命理排盘与占卜起卦能力。BaziWei 同时维护可直接使用的官方远程服务。
@@ -277,6 +277,7 @@ npm run dev  # 监听变化
 
 | 版本 | 说明 |
 | ---- | ---- |
+| [0.1.11](docs/release-notes-0.1.11.md) | 全部 18 个工具加上只读行为标注；官网新增独立的隐私说明页；直接写控制台的错误路径只记录错误类别。工具名称、参数与输出不变。 |
 | [0.1.10](docs/release-notes-0.1.10.md) | npm 包内置与官方 Worker 相同的锁定运行依赖。修正紫微酉宫亮度、流月日期，统一繁体输出标签并准备 MCP Registry 描述。 |
 | [0.1.9](docs/release-notes-0.1.9.md) | 修正八字交节与起运、六爻交节分钟；移除紫微工具未使用的经度参数，补充历史夏令时提示与公历日期校验 |
 | [0.1.8](docs/release-notes-0.1.8.md) | **梅花正确性修复**：统一八卦爻序与反向映射，纠正变卦和互卦；独立位运算穷举 384 种变卦与 64 种互卦，补齐 MCP、HTTP 与构建后 stdio 回归；感谢 [@1270643866](https://github.com/1270643866) 的详细报告 |

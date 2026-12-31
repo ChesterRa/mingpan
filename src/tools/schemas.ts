@@ -12,7 +12,7 @@
  */
 
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/server';
+import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/server';
 import {
   normalizeBirthDateTime,
   detectBeijingDst,
@@ -21,6 +21,21 @@ import {
   type NormalizedBirthDateTime,
   type WallClock,
 } from '../utils/timeNormalization';
+
+// ============================================
+// 工具行為標註
+// ============================================
+
+/**
+ * 全部工具共用的行為標註：只依輸入做本地計算，不寫入任何資料、
+ * 不存取外部系統。destructiveHint 在唯讀工具上本無意義，
+ * 明寫 false 是因為部分客戶端目錄要求三項都顯式給出。
+ */
+export const READ_ONLY_TOOL: ToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  openWorldHint: false,
+};
 
 // ============================================
 // 共享字段 Schema

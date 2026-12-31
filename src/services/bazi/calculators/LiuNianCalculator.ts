@@ -544,24 +544,24 @@ export class LiuNianCalculator {
       return true;
     }
     
-    // Ungrateful punishment (無恩之刑)
-    const ungratefulPairs = [['子', '卯'], ['卯', '子']];
+    // Uncivilized punishment (無禮之刑)
+    const uncivilizedPairs = [['子', '卯'], ['卯', '子']];
     
-    // Bullying punishment (恃勢之刑)
-    const bullyingTriples = [
+    // Ungrateful punishment (無恩之刑)
+    const ungratefulTriples = [
       ['寅', '巳'], ['巳', '申'], ['申', '寅']
     ];
     
-    // Uncivilized punishment (無禮之刑)
-    const uncivilizedTriples = [
+    // Bullying punishment (恃勢之刑)
+    const bullyingTriples = [
       ['丑', '戌'], ['戌', '未'], ['未', '丑']
     ];
     
     // Check all punishment types
     const allPunishments = [
-      ...ungratefulPairs,
-      ...bullyingTriples,
-      ...uncivilizedTriples
+      ...uncivilizedPairs,
+      ...ungratefulTriples,
+      ...bullyingTriples
     ];
     
     return allPunishments.some(group => {

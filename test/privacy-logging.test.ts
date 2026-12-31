@@ -47,3 +47,29 @@ describe('日志隐私边界', () => {
     expect(output).not.toContain('23:41');
   });
 });
+
+describe('直接寫 console 的路徑', () => {
+  it('不把錯誤物件原樣交給 console（message 與 stack 可能回顯輸入）', async () => {
+    const { readdir, readFile } = await import('node:fs/promises');
+    const path = await import('node:path');
+    const root = path.resolve(__dirname, '../src');
+    const offenders: string[] = [];
+    async function walk(dir: string): Promise<void> {
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          await walk(full);
+        } else if (entry.name.endsWith('.ts')) {
+          const source = await readFile(full, 'utf8');
+          source.split('\n').forEach((line, index) => {
+            if (/console\.(error|warn|log|info)\([^)]*,\s*(error|err|e)\s*\)/.test(line)) {
+              offenders.push(`${path.relative(root, full)}:${index + 1}`);
+            }
+          });
+        }
+      }
+    }
+    await walk(root);
+    expect(offenders).toEqual([]);
+  });
+});

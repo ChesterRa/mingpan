@@ -16,6 +16,7 @@ import {
   HOUR_TO_INDEX,
   ZiweiCalculationError
 } from '../../services/ziwei/types';
+import { errorName } from '../../shared/logger';
 
 export class IztroAdapter {
   private astrolabe: any = null;
@@ -175,7 +176,7 @@ export class IztroAdapter {
       }
       return this.astrolabe.horoscope(date);
     } catch (error) {
-      console.error('Failed to get horoscope:', error);
+      console.error('Failed to get horoscope:', errorName(error));
       return null;
     }
   }

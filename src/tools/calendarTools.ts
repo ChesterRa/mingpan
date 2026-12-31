@@ -13,7 +13,7 @@ import { formatChartLabel } from '../output/chartLabels';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { Lunar, Solar } from 'lunar-javascript';
-import { textResult } from './schemas';
+import { READ_ONLY_TOOL, textResult } from './schemas';
 import { BEIJING_TZ, validateSolarDate } from '../utils/timeNormalization';
 
 export function registerCalendarTools(server: McpServer): void {
@@ -21,6 +21,7 @@ export function registerCalendarTools(server: McpServer): void {
 
   server.registerTool('jieqi_query', {
     title: '節氣精確時刻查詢',
+    annotations: READ_ONLY_TOOL,
     description: `查詢指定年份二十四節氣的精確時刻（精確到秒，北京時間）。
 
 節氣是天文事件，每年時刻不同且無簡單規律——AI 無法可靠推算
@@ -81,6 +82,7 @@ export function registerCalendarTools(server: McpServer): void {
 
   server.registerTool('calendar_convert', {
     title: '農曆公曆互轉',
+    annotations: READ_ONLY_TOOL,
     description: `農曆與公曆日期互轉（含閏月處理、干支年月日、生肖）。
 
 農曆閏月分配無簡單規律（哪年閏幾月由天文計算決定），AI 經常猜錯。

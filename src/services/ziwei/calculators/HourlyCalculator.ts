@@ -5,6 +5,7 @@
 
 import { IztroAdapter } from '../../../core/ziwei/IztroAdapter';
 import { HOUR_TO_INDEX } from '../../../services/ziwei/types';
+import { errorName } from '../../../shared/logger';
 
 export interface HourlyInfo {
   year: number;
@@ -131,7 +132,7 @@ export class HourlyCalculator {
         timeRange: this.HOUR_RANGES[hourIndex] || ''
       };
     } catch (error) {
-      console.error('计算流时失败:', error);
+      console.error('计算流时失败:', errorName(error));
       return null;
     }
   }

@@ -181,5 +181,44 @@
   },
   "footer": {
     "tagline": "Open-source Chinese metaphysics MCP"
+  },
+  "privacy": {
+    "footerLink": "Privacy",
+    "title": "Privacy",
+    "metaDescription": "How the official Mingpan remote MCP service handles chart requests: no account, and no birth parameters or results are kept.",
+    "updatedLabel": "Last updated",
+    "updated": "2027-01-01",
+    "backHome": "Back to Mingpan",
+    "intro": "This page explains how the official Mingpan remote service (mingpan.bzwai.com/mcp) and this website handle data. The service only computes. It needs no account or API key.",
+    "sections": [
+      {
+        "title": "What is processed",
+        "body": "When your AI client calls a tool, it sends birth or casting parameters: date, time, gender, and any name, time zone or longitude you choose to give. They are used only for that one calculation and are processed in memory. After the result is returned, Mingpan keeps neither the parameters nor the result, and it builds no database of personal charts."
+      },
+      {
+        "title": "Rate limiting",
+        "body": "To prevent abuse, POST requests to /mcp are limited by source IP address. The configured limit is 60 requests per minute."
+      },
+      {
+        "title": "Technical records",
+        "body": "The service records technical information such as the tool name, how long the call took, and the type or code of an error. Some warnings may include the year or the stem-branch pair that was looked up. A chart calculation does not write names, full birth dates and times, places or whole charts to these records."
+      },
+      {
+        "title": "Services involved",
+        "body": "The official remote service runs on Cloudflare Workers. Cloudflare handles connection-level technical data, such as IP addresses, under its own policies. How your AI client handles the conversation and the tool results is governed by that client’s policies."
+      },
+      {
+        "title": "This website",
+        "body": "The pages of this website set no cookies and load no third-party scripts."
+      },
+      {
+        "title": "Keeping data on your device",
+        "body": "You can run the local stdio version instead, and the calculation then happens on your computer. If your AI client uses a cloud model, the chart result may still be sent to that model’s service."
+      },
+      {
+        "title": "Contact",
+        "body": "If you have a question about this page, or find that the service behaves differently from what it says, please open an issue on GitHub. Issues are public, so please do not post birth details there."
+      }
+    ]
   }
 }

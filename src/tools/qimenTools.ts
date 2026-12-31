@@ -12,6 +12,7 @@ import { QimenService } from '../services/qimen/QimenService';
 import { renderQimenText, renderQimenYongShenText } from '../output/qimenTextRenderer';
 import { formatChartLabel } from '../output/chartLabels';
 import {
+  READ_ONLY_TOOL,
   birthTimeFields,
   normalizeBirthInfo,
   textResult,
@@ -47,6 +48,7 @@ const shiLeiField = z.enum(Object.keys(shiLeiKeys)).describe('事類（用於確
 export function registerQimenTools(server: McpServer): void {
   server.registerTool('qimen_basic', {
     title: '奇門遁甲排盤',
+    annotations: READ_ONLY_TOOL,
     description: `奇門遁甲排盤（基礎排盤）。
 
 奇門遁甲是中國古代三式之一，與大六壬、太乙神數並稱，用於預測和決策。
@@ -104,6 +106,7 @@ export function registerQimenTools(server: McpServer): void {
 
   server.registerTool('qimen_yongshen', {
     title: '奇門用神分析',
+    annotations: READ_ONLY_TOOL,
     description: `奇門遁甲用神分析。
 
 在基礎排盤基礎上，根據事類選取用神並分析：

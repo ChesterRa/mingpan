@@ -11,6 +11,7 @@ const ORIGIN = "https://mingpan.bzwai.com";
 const ENDPOINT = `${ORIGIN}/mcp`;
 const SOURCE_URL = "https://github.com/ChesterRa/mingpan";
 const BAZIWEI_URL = "https://bzwai.com";
+const PRIVACY_SEGMENT = "privacy/";
 const manifest = JSON.parse(await readFile(path.join(rootDir, "package.json"), "utf8"));
 const VERSION = manifest.version;
 const example = JSON.parse(await readFile(path.join(sourceDir, 'example.json'), 'utf8'));
@@ -31,11 +32,11 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
-function renderLanguageMenu(currentLocale, label) {
+function renderLanguageMenu(currentLocale, label, suffix = "") {
   const links = localeDefinitions
     .map((locale) => {
       const current = locale.id === currentLocale;
-      return `<a href="${locale.href}" hreflang="${locale.id}" lang="${locale.id}"${current ? ' aria-current="page"' : ""}>${escapeHtml(locale.label)}</a>`;
+      return `<a href="${locale.href}${suffix}" hreflang="${locale.id}" lang="${locale.id}"${current ? ' aria-current="page"' : ""}>${escapeHtml(locale.label)}</a>`;
     })
     .join("");
 
@@ -336,11 +337,86 @@ function renderPage(content) {
       <div class="footer-links">
         <a href="${SOURCE_URL}" rel="noreferrer">GitHub</a>
         <a href="${familyUrl}">BaziWei</a>
+        <a href="${content.path}${PRIVACY_SEGMENT}">${escapeHtml(content.privacy.footerLink)}</a>
         <span>Apache-2.0</span>
       </div>
     </div>
   </footer>
   <p class="copy-status" role="status" aria-live="polite" aria-atomic="true"></p>
+</body>
+</html>`;
+}
+
+function renderPrivacyPage(content) {
+  const privacy = content.privacy;
+  const pagePath = `${content.path}${PRIVACY_SEGMENT}`;
+  // 靜態資源以帶尾斜線的路徑回 200，不帶的會先轉址；canonical 直接寫最終網址。
+  const canonicalUrl = `${ORIGIN}${pagePath}`;
+  const alternateLinks = localeDefinitions
+    .map((locale) => `<link rel="alternate" hreflang="${locale.id}" href="${ORIGIN}${locale.href}${PRIVACY_SEGMENT}">`)
+    .concat(`<link rel="alternate" hreflang="x-default" href="${ORIGIN}/${PRIVACY_SEGMENT}">`)
+    .join("\n    ");
+  const sections = privacy.sections
+    .map((section) => `
+        <section>
+          <h2>${escapeHtml(section.title)}</h2>
+          <p>${escapeHtml(section.body)}</p>
+        </section>`)
+    .join("");
+
+  return `<!doctype html>
+<html lang="${content.lang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d211c">
+  <meta name="description" content="${escapeHtml(privacy.metaDescription)}">
+  <meta name="robots" content="index,follow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>${escapeHtml(privacy.title)}｜Mingpan</title>
+  <link rel="canonical" href="${canonicalUrl}">
+  ${alternateLinks}
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">${escapeHtml(content.skipLink)}</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="${content.path}" aria-label="Mingpan">
+        <span class="brand-mark" aria-hidden="true">命</span>
+        <span class="brand-name"><strong>Mingpan</strong><small>by BaziWei</small></span>
+      </a>
+      <div class="header-actions">
+        <a class="source-link" href="${SOURCE_URL}" rel="noreferrer">GitHub<span aria-hidden="true">↗</span></a>
+        ${renderLanguageMenu(content.lang, content.languageLabel, PRIVACY_SEGMENT)}
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="shell document">
+      <h1>${escapeHtml(privacy.title)}</h1>
+      <p class="document__updated">${escapeHtml(privacy.updatedLabel)} <time datetime="${escapeHtml(privacy.updated)}">${escapeHtml(privacy.updated)}</time></p>
+      <p class="document__intro">${escapeHtml(privacy.intro)}</p>${sections}
+      <p class="document__links">
+        <a class="text-link" href="${SOURCE_URL}/issues" rel="noreferrer">GitHub Issues<span aria-hidden="true"> ↗</span></a>
+        <a class="text-link" href="${content.path}">${escapeHtml(privacy.backHome)}</a>
+      </p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <div class="footer-brand"><span class="brand-mark" aria-hidden="true">命</span><div><strong>Mingpan</strong><p>${escapeHtml(content.footer.tagline)}</p></div></div>
+      <div class="footer-links">
+        <a href="${SOURCE_URL}" rel="noreferrer">GitHub</a>
+        <a href="${BAZIWEI_URL}/${content.lang}">BaziWei</a>
+        <span>Apache-2.0</span>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>`;
 }
@@ -372,12 +448,15 @@ for (const definition of localeDefinitions) {
     : path.join(outputDir, definition.href.replaceAll("/", ""));
   await mkdir(localeOutput, { recursive: true });
   await writeFile(path.join(localeOutput, "index.html"), renderPage(content), "utf8");
+  const privacyOutput = path.join(localeOutput, PRIVACY_SEGMENT);
+  await mkdir(privacyOutput, { recursive: true });
+  await writeFile(path.join(privacyOutput, "index.html"), renderPrivacyPage(content), "utf8");
 }
 
 await writeFile(path.join(outputDir, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`, "utf8");
 await writeFile(
   path.join(outputDir, "sitemap.xml"),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${localeDefinitions.map((locale) => `\n  <url><loc>${ORIGIN}${locale.href === "/" ? "" : locale.href.replace(/\/$/, "")}</loc></url>`).join("")}\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${localeDefinitions.flatMap((locale) => [`${ORIGIN}${locale.href === "/" ? "" : locale.href.replace(/\/$/, "")}`, `${ORIGIN}${locale.href}${PRIVACY_SEGMENT}`]).map((url) => `\n  <url><loc>${url}</loc></url>`).join("")}\n</urlset>\n`,
   "utf8"
 );
 

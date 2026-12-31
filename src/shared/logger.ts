@@ -88,6 +88,14 @@ export class Logger {
 }
 
 /**
+ * 給直接寫 console 的舊路徑用：只留錯誤類別。
+ * 第三方計算庫的 message／stack 可能回顯出生參數，不交給平台日誌。
+ */
+export function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : 'UnknownError';
+}
+
+/**
  * Factory function to create logger instances
  */
 export function createLogger(context: string): Logger {

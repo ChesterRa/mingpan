@@ -27,6 +27,7 @@ import {
   ZiweiDailyInfo,
 } from '../output/listTextRenderer';
 import {
+  READ_ONLY_TOOL,
   birthProfileFields,
   normalizeBirthInfo,
   textResult,
@@ -57,6 +58,7 @@ export function registerZiweiTools(server: McpServer): void {
 
   server.registerTool('ziwei_basic', {
     title: '紫微基礎排盤',
+    annotations: READ_ONLY_TOOL,
     description: `計算紫微斗數命盤（基礎排盤）。
 
 輸入出生時間，返回完整的紫微命盤信息：
@@ -109,6 +111,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
 
   server.registerTool('ziwei_daxian', {
     title: '紫微大限列表',
+    annotations: READ_ONLY_TOOL,
     description: `紫微大限列表。
 
 返回命主一生的大限週期（十年一限）：
@@ -168,6 +171,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
 
   server.registerTool('ziwei_xiaoxian', {
     title: '紫微小限列表',
+    annotations: READ_ONLY_TOOL,
     description: `紫微小限列表。
 
 小限是紫微斗數中的年度運限單位，每年一宮：
@@ -246,6 +250,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
 
   server.registerTool('ziwei_liunian', {
     title: '紫微流年列表',
+    annotations: READ_ONLY_TOOL,
     description: `紫微流年列表。
 
 返回指定年份範圍內的流年信息：
@@ -308,6 +313,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
 
   server.registerTool('ziwei_liuyue', {
     title: '紫微流月列表',
+    annotations: READ_ONLY_TOOL,
     description: `紫微流月列表。
 
 重要：紫微流月使用【農曆月】，非節氣月！
@@ -414,6 +420,7 @@ timezone: "Asia/Shanghai"（農曆輸入不做時區換算；未做換算時輸�
 
   server.registerTool('ziwei_liuri', {
     title: '紫微流日列表',
+    annotations: READ_ONLY_TOOL,
     description: `紫微流日列表。
 
 返回指定農曆月內的每日運勢（含上下文）：
