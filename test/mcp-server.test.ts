@@ -184,7 +184,11 @@ describe('MCP 服務器（InMemoryTransport 集成）', () => {
       const { tools } = await client.listTools();
       const required = (name: string) => (tools.find(t => t.name === name)!.inputSchema as { required?: string[] }).required ?? [];
       expect(required('bazi_basic')).not.toContain('gender');
-      expect(required('bazi_basic')).toEqual(expect.arrayContaining(['year', 'month', 'day', 'hour']));
+      expect(required('bazi_basic')).toEqual(expect.arrayContaining(['year', 'month', 'day']));
+      // 時辰可省略（省略時只列條件盤）；其餘工具仍必填
+      expect(required('bazi_basic')).not.toContain('hour');
+      expect(required('bazi_dayun')).toContain('hour');
+      expect(required('ziwei_basic')).toContain('hour');
       expect(required('bazi_dayun')).toContain('gender');
       expect(required('ziwei_basic')).toContain('gender');
     });

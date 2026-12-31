@@ -103,6 +103,10 @@ declare module 'lunar-javascript' {
     getYearInGanZhi(): string;
   getYearInGanZhiByLiChun(): string;
   getYearInGanZhiExact(): string;
+  /** 月柱（以節的精確時刻換月） */
+  getMonthInGanZhiExact(): string;
+  /** 日柱（23:00 起算次日） */
+  getDayInGanZhiExact(): string;
     getMonthInGanZhi(): string;
     getDayInGanZhi(): string;
     getTimeInGanZhi(): string;

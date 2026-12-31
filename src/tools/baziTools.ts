@@ -18,6 +18,7 @@ import { LuckCycleCalculator } from '../services/bazi/calculators/LuckCycleCalcu
 import { LiuYueCalculator } from '../services/bazi/calculators/LiuYueCalculator';
 import { LiuRiCalculator } from '../services/bazi/calculators/LiuRiCalculator';
 import { renderBaziText } from '../output/fortuneTextRenderer';
+import { baziDateOnlySegments, renderBaziDateOnlyText } from './baziDateOnly';
 import {
   renderBaziDaYunList,
   renderBaziLiuNianList,
@@ -29,6 +30,7 @@ import {
   READ_ONLY_TOOL,
   baseBirthInfoFields,
   genderField,
+  hourField,
   normalizeBirthInfo,
   textResult,
   chartTimeBasisNote,
@@ -49,6 +51,46 @@ export interface BaziToolOptions {
   enableCaching?: boolean;
 }
 
+/**
+ * 沒有時辰的八字基礎排盤：只列當日各時段成立的年月日三柱。
+ * 不替人取中午或任何預設時辰；需要換算才能定出時間範圍的輸入先拒絕並說明原因。
+ */
+async function dateOnlyChart(
+  baziService: BaziService,
+  args: {
+    year: number; month: number; day: number; minute?: number;
+    gender?: 'male' | 'female'; isLunar?: boolean; isLeapMonth?: boolean;
+    timezone?: string; longitude?: number; utcOffset?: string;
+  }
+): Promise<string> {
+  if (args.minute !== undefined) {
+    throw new Error('只提供了 minute、沒有 hour：請同時提供出生的時與分；若不知道時辰，兩者都不要傳');
+  }
+  if (args.utcOffset !== undefined) {
+    throw new Error('utcOffset 只用來指明重複的鐘面時刻；未提供時辰時不適用');
+  }
+  // 經度會把日柱、時柱移到真太陽時上，沒有時辰就定不出範圍；公曆帶時區同理。
+  // 農曆日期本來就不做時區換算，帶了 timezone 只註明未使用。
+  if (args.longitude !== undefined || (!args.isLunar && args.timezone !== undefined)) {
+    throw new Error(
+      '未提供時辰時，本次無法按出生地的當地日期列出可能的三柱：此模式只支援北京標準時的日期，不接受 longitude，公曆日期也不接受 timezone。如知道出生時刻，可連同時區或經度查完整的盤'
+    );
+  }
+  // 借用既有的日期歸一化（農曆、閏月、不存在的日期都在這裡處理）；正午只是載體，不進入結果
+  const { normalized } = normalizeBirthInfo({
+    year: args.year, month: args.month, day: args.day, hour: 12, minute: 0,
+    isLunar: args.isLunar, isLeapMonth: args.isLeapMonth,
+  });
+  const segments = await baziDateOnlySegments(baziService, normalized.year, normalized.month, normalized.day);
+  const lunarInput = args.isLunar
+    ? `${args.year} 年${args.isLeapMonth ? '閏' : ''} ${args.month} 月 ${args.day} 日${args.timezone !== undefined ? '（農曆日期不做時區換算，所傳的 timezone 未使用）' : ''}`
+    : undefined;
+  return renderBaziDateOnlyText({
+    year: normalized.year, month: normalized.month, day: normalized.day,
+    gender: args.gender, lunarInput, segments,
+  });
+}
+
 export function registerBaziTools(server: McpServer, options: BaziToolOptions = {}): void {
   // createMingpanServer is request-scoped on HTTP. Keeping this instance local
   // prevents calculations and cache entries from leaking across remote calls.
@@ -62,7 +104,9 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
     annotations: READ_ONLY_TOOL,
     description: `計算八字四柱（基礎排盤）。
 
-輸入出生時間（性別可省略，四柱不因性別而異），返回由節氣與曆法精確推算的確定性結果：
+輸入出生時間（性別可省略，四柱不因性別而異），返回由節氣與曆法精確推算的確定性結果。
+未提供 hour 時不取任何預設時辰，只列北京標準時當日各時段成立的年柱、月柱、日柱（條件盤）。
+提供 hour 時返回：
 - 年柱、月柱、日柱、時柱干支（含節氣月邊界、晚子時處理）及六十甲子納音
 - 天干十神與藏干十神（各支藏干逐個標注，※為本氣）
 - 十二長生（自坐）
@@ -86,9 +130,15 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
     inputSchema: {
       ...baseBirthInfoFields,
       gender: genderField.optional().describe('性別（可選）。四柱不因性別而異，省略時不輸出性別行；大運等列表工具仍需要性別'),
+      hour: hourField.optional().describe('時 0-23（可選）。未提供時只列北京標準時當日各時段成立的年柱、月柱、日柱，不排時柱；此時不接受 minute、longitude、utcOffset，公曆日期也不接受 timezone（農曆日期本來就不做時區換算）'),
+      minute: z.number().int().min(0).max(59).optional().describe('分 0-59，默認 0；須與 hour 同時提供'),
     },
   }, async (args) => textResult('bazi_basic', async () => {
-    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
+    if (args.hour === undefined) {
+      return dateOnlyChart(baziService, args);
+    }
+    const timed = { ...args, hour: args.hour, minute: args.minute ?? 0 };
+    const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(timed);
 
     const result = await baziService.calculate({
       year: normalized.year,
@@ -112,7 +162,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       { includePersonal: false, includeLocation: !!normalized.longitude }
     );
 
-    return chartTimeBasisNote('bazi', args, normalized, sourceTimezone) + beijingDstNote(beijingDst) + text;
+    return chartTimeBasisNote('bazi', timed, normalized, sourceTimezone) + beijingDstNote(beijingDst) + text;
   }));
 
   server.registerTool('bazi_dayun', {
