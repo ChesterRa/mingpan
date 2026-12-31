@@ -461,3 +461,38 @@ describe('大運 oracle 對照（lunar getYun）', () => {
     });
   }
 });
+
+describe('只排命盤（chartOnly）：不拿預設性別代算大運', () => {
+  const birth = { year: 1992, month: 6, day: 15, hour: 10, minute: 0 };
+
+  it('不產生大運、流年與起運資料，命盤與帶性別時相同', async () => {
+    const service = new BaziService({ enableCaching: false });
+    const chartOnly = await service.calculate({ ...birth, options: { chartOnly: true } });
+    const male = await service.calculate({ ...birth, gender: 'male' });
+    expect(chartOnly.chart).toEqual(male.chart);
+    expect(chartOnly.basic).toEqual(male.basic);
+    expect(chartOnly.timeBased?.daYun).toEqual([]);
+    expect(chartOnly.timeBased?.liuNian).toBeUndefined();
+    expect(chartOnly.meta?.luckSequence).toBeUndefined();
+    expect(male.timeBased?.daYun?.length).toBeGreaterThan(0);
+  });
+
+  it('開著快取交錯呼叫：只排命盤的結果不與完整結果互相取用，男女的大運也不串', async () => {
+    const service = new BaziService({ enableCaching: true });
+    const chartOnly = { chartOnly: true } as const;
+    const first = await service.calculate({ ...birth, options: chartOnly });
+    const male = await service.calculate({ ...birth, gender: 'male' });
+    const maleChart = await service.calculate({ ...birth, gender: 'male', options: chartOnly });
+    const female = await service.calculate({ ...birth, gender: 'female' });
+    const again = await service.calculate({ ...birth, options: chartOnly });
+    const maleAgain = await service.calculate({ ...birth, gender: 'male' });
+    for (const result of [first, maleChart, again]) {
+      expect(result.timeBased?.daYun).toEqual([]);
+      expect(result.chart).toEqual(male.chart);
+    }
+    expect(male.timeBased?.daYun?.length).toBeGreaterThan(0);
+    expect(maleAgain.timeBased?.daYun).toEqual(male.timeBased?.daYun);
+    // 男女大運方向相反，首步不同：完整結果沒有被只排命盤的結果或另一性別的結果取代
+    expect(female.timeBased?.daYun?.[0]).not.toEqual(male.timeBased?.daYun?.[0]);
+  });
+});

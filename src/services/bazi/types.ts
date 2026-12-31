@@ -26,6 +26,7 @@ export interface BaziOptions {
   includeEnhanced?: boolean;  // Include taro-bazi enhanced features
   includeShenSha?: boolean;   // Include Shen Sha analysis
   includeTraditional?: boolean; // 计算用神分析（流月/流日列表工具的内部输入）
+  chartOnly?: boolean;        // 只算命盘与基础分析，跳过需要性别的大运、流年
   timeRange?: {              // For Da Yun and Liu Nian calculations
     startYear?: number;
     endYear?: number;

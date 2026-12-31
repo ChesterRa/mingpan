@@ -125,7 +125,7 @@ export function renderBaziText(
   if (options.includePersonal && subjectName) {
     lines.push(`姓名：${subjectName}`);
   }
-  lines.push(`性別：${genderText}`);
+  if (gender) lines.push(`性別：${genderText}`);
   if (dt) {
     lines.push(`公曆：${fmt(dt)}`);
     if (trueSolarTime) {

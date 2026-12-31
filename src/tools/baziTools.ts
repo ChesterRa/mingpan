@@ -28,6 +28,7 @@ import {
 import {
   READ_ONLY_TOOL,
   baseBirthInfoFields,
+  genderField,
   normalizeBirthInfo,
   textResult,
   chartTimeBasisNote,
@@ -61,7 +62,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
     annotations: READ_ONLY_TOOL,
     description: `計算八字四柱（基礎排盤）。
 
-輸入出生時間，返回由節氣與曆法精確推算的確定性結果：
+輸入出生時間（性別可省略，四柱不因性別而異），返回由節氣與曆法精確推算的確定性結果：
 - 年柱、月柱、日柱、時柱干支（含節氣月邊界、晚子時處理）及六十甲子納音
 - 天干十神與藏干十神（各支藏干逐個標注，※為本氣）
 - 十二長生（自坐）
@@ -84,6 +85,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 大運/流年/流月/流日請使用對應列表工具。`,
     inputSchema: {
       ...baseBirthInfoFields,
+      gender: genderField.optional().describe('性別（可選）。四柱不因性別而異，省略時不輸出性別行；大運等列表工具仍需要性別'),
     },
   }, async (args) => textResult('bazi_basic', async () => {
     const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
@@ -96,6 +98,9 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       minute: normalized.minute,
       gender: normalized.gender,
       longitude: normalized.longitude,
+      // 基礎排盤只需要命盤本身：不算大運、流年（要性別，缺時不拿預設值代算），
+      // 也不跑強弱、格局、用神分析——這些都不在本工具的輸出裡，不該因它們出錯而排不出盤
+      options: { chartOnly: true, includeEnhanced: false, includeTraditional: false },
     });
 
     const birthDate = new Date(Date.UTC(normalized.year, normalized.month - 1, normalized.day, normalized.hour, normalized.minute));

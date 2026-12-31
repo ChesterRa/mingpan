@@ -123,6 +123,73 @@ describe('MCP 服務器（InMemoryTransport 集成）', () => {
     });
   });
 
+  describe('八字基礎排盤的性別可省略', () => {
+    const run = async (name: string, args: Record<string, unknown>) => {
+      const res = await client.callTool({ name, arguments: args });
+      return { isError: !!res.isError, text: (res.content as { type: string; text: string }[])[0].text };
+    };
+    const birth = { year: 1992, month: 6, day: 15, hour: 10 };
+    const withoutGenderLine = (t: string) => t.split('\n').filter(l => !l.startsWith('性別：')).join('\n');
+
+    it('缺性別照常出盤，只少一行性別，其餘與男、女逐字相同', async () => {
+      const none = await run('bazi_basic', birth);
+      const male = await run('bazi_basic', { ...birth, gender: 'male' });
+      const female = await run('bazi_basic', { ...birth, gender: 'female' });
+      expect(none.isError).toBe(false);
+      expect(none.text).not.toContain('性別');
+      expect(male.text).toContain('性別：男');
+      expect(female.text).toContain('性別：女');
+      expect(none.text).toBe(withoutGenderLine(male.text));
+      expect(none.text).toBe(withoutGenderLine(female.text));
+      expect(none.text).toContain('年柱：壬申');
+    });
+
+    it('帶時區、經度、農曆時同樣成立', async () => {
+      for (const extra of [
+        { timezone: 'America/New_York' },
+        { timezone: 'America/New_York', longitude: -74 },
+        { isLunar: true, month: 5, day: 15 },
+      ]) {
+        const none = await run('bazi_basic', { ...birth, ...extra });
+        const male = await run('bazi_basic', { ...birth, ...extra, gender: 'male' });
+        expect(none.isError, JSON.stringify(extra)).toBe(false);
+        expect(none.text, JSON.stringify(extra)).toBe(withoutGenderLine(male.text));
+      }
+    });
+
+    it('性別寫錯仍然拒絕，不當成沒給', async () => {
+      for (const gender of ['男', 'M', '', null]) {
+        expect((await run('bazi_basic', { ...birth, gender })).isError, String(gender)).toBe(true);
+      }
+    });
+
+    it('需要性別的工具缺性別照舊拒絕', async () => {
+      const needGender: [string, Record<string, unknown>][] = [
+        ['bazi_dayun', birth],
+        ['bazi_liunian', { ...birth, startYear: 2026, endYear: 2027 }],
+        ['bazi_liuyue', { ...birth, ganzhiYear: 2026 }],
+        ['bazi_liuri', { ...birth, ganzhiYear: 2026, ganzhiMonth: 1 }],
+        ['ziwei_basic', birth],
+        ['ziwei_daxian', birth],
+        ['ziwei_xiaoxian', { ...birth, startAge: 35, endAge: 37 }],
+        ['ziwei_liunian', { ...birth, startYear: 2026, endYear: 2027 }],
+        ['ziwei_liuyue', { ...birth, lunarYear: 2026 }],
+        ['ziwei_liuri', { ...birth, lunarYear: 2026, lunarMonth: 1 }],
+      ];
+      for (const [name, args] of needGender) {
+        const res = await run(name, args);
+        expect(res.isError, name).toBe(true);
+        expect(res.text, name).toContain('gender');
+      }
+      const { tools } = await client.listTools();
+      const required = (name: string) => (tools.find(t => t.name === name)!.inputSchema as { required?: string[] }).required ?? [];
+      expect(required('bazi_basic')).not.toContain('gender');
+      expect(required('bazi_basic')).toEqual(expect.arrayContaining(['year', 'month', 'day', 'hour']));
+      expect(required('bazi_dayun')).toContain('gender');
+      expect(required('ziwei_basic')).toContain('gender');
+    });
+  });
+
   describe('當地鐘面不存在或出現兩次', () => {
     const run = async (name: string, args: Record<string, unknown>) => {
       const res = await client.callTool({ name, arguments: args });

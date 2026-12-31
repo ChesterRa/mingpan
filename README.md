@@ -2,7 +2,7 @@
 
 **简体中文（主文档）** | [English](README.en.md) | [日本語](README.ja.md)
 
-[![Version](https://img.shields.io/badge/version-0.1.13-blue.svg)](https://github.com/ChesterRa/mingpan)
+[![Version](https://img.shields.io/badge/version-0.1.14-blue.svg)](https://github.com/ChesterRa/mingpan)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
 
 **命盘（Mingpan）** 是一个开源的中华传统术数 MCP 计算引擎，为 AI 应用提供命理排盘与占卜起卦能力。BaziWei 同时维护可直接使用的官方远程服务。
@@ -197,7 +197,7 @@ claude mcp add mingpan -- npx -y mingpan
 | day       | number  | ✓    | 出生日期（1-31，须为该月实际存在的日期） |
 | hour      | number  | ✓    | 出生时辰（0-23）             |
 | minute    | number  |      | 出生分钟（0-59），默认 0     |
-| gender    | string  | ✓    | `male` / `female`            |
+| gender    | string  | ✓（`bazi_basic` 除外） | `male` / `female`；`bazi_basic` 可省略（v0.1.14+） |
 | longitude | number  |      | 仅八字可选，用出生地经度计算真太阳时 |
 | isLunar   | boolean |      | 是否为农历输入，默认 false   |
 | isLeapMonth | boolean |    | 农历输入时所给月份是否为闰月，默认 false（v0.1.13+） |
@@ -280,6 +280,7 @@ npm run dev  # 监听变化
 
 | 版本 | 说明 |
 | ---- | ---- |
+| [0.1.14](docs/release-notes-0.1.14.md) | `bazi_basic` 的 `gender` 改为可选：四柱不因性别而异，省略时照常排盘、不输出性别行。其余工具不变。 |
 | [0.1.13](docs/release-notes-0.1.13.md) | 带 `timezone` 的公历输入若落在当地不存在的钟面（夏令时开始时跳过）或出现两次的钟面（结束时回拨），不再默默选一个时刻排盘：前者报错，后者要求用 `utcOffset` 指明是哪一次。 |
 | [0.1.12](docs/release-notes-0.1.12.md) | （未单独发布，随 0.1.13 一并发布）农历输入支持闰月（`isLunar: true` 且 `isLeapMonth: true`），不再把闰月生日按普通月份排；八字与紫微在公历输入发生时区换算时写明本次按哪个时间排盘，工具说明列出三种时间基准。排盘算法不变。 |
 | [0.1.11](docs/release-notes-0.1.11.md) | 全部 18 个工具加上只读行为标注；官网新增独立的隐私说明页；直接写控制台的错误路径只记录错误类别。工具名称、参数与输出不变。 |

@@ -236,83 +236,88 @@ export class BaziService {
       }
       
       // Step 5: Time-based analysis
-      // Calculate full lifetime Da Yun periods (typically 8-10 periods covering 80-100 years)
-      const birthYear = input.year;
-      const timeRange = options.timeRange || {
-        startYear: birthYear,
-        endYear: birthYear + 100 // Cover full lifetime
-      };
-      
-      // Calculate luck sequence information
-      const birthDate = coreResult.birthInfo.solar instanceof Date 
-        ? coreResult.birthInfo.solar 
-        : new Date(coreResult.birthInfo.solar);
+      // 大運順逆與流年取決於性別；只要命盤（chartOnly）時整步跳過，不拿預設性別代算
       let luckSequence: any = undefined;
-      try {
-        luckSequence = LuckCycleCalculator.calLuckyAge(
-          birthDate,
-          input.gender || 'male',
-          coreResult.chart.year.stem
-        );
-      } catch (lsErr) {
-        if (!this.config.lenient) {
-          throw lsErr;
-        }
-        this.logger.warn('Luck sequence calculation failed; continuing without it (lenient)', lsErr as Error);
-      }
-      
       let daYun = [] as DaYun[];
-      try {
-        daYun = DaYunCalculator.calculate(
-          coreResult.chart,
-          coreResult.birthInfo,
-          input.gender || 'male',
-          timeRange
-        );
-      } catch (dyErr) {
-        if (!this.config.lenient) {
-          throw dyErr;
-        }
-        this.logger.warn('DaYun calculation failed; returning empty list (lenient)', dyErr as Error);
-        daYun = [] as any;
-      }
-      
-      // Add void branches to each DaYun period
-      daYun.forEach(period => {
-        period.voidBranches = LuckCycleCalculator.calculateVoidBranches(
-          period.stem,
-          period.branch
-        );
-      });
-      
-      const currentYear = nowBeijingParts().year;
-      const currentAge = currentYear - input.year + 1;
-      const currentDaYun = daYun.find(d => currentAge >= d.startAge && currentAge <= d.endAge);
-      
+      let currentDaYun: DaYun | undefined;
       let liuNian;
       let currentLiuNian;
-      // Always calculate LiuNian for the full DaYun range if time range is specified
-      if (timeRange.startYear && timeRange.endYear) {
+      if (!options.chartOnly) {
+        // Calculate full lifetime Da Yun periods (typically 8-10 periods covering 80-100 years)
+        const birthYear = input.year;
+        const timeRange = options.timeRange || {
+          startYear: birthYear,
+          endYear: birthYear + 100 // Cover full lifetime
+        };
+
+        // Calculate luck sequence information
+        const birthDate = coreResult.birthInfo.solar instanceof Date
+          ? coreResult.birthInfo.solar
+          : new Date(coreResult.birthInfo.solar);
         try {
-          liuNian = LiuNianCalculator.calculate(
-            coreResult.chart,
-            input.year,
-            timeRange.startYear,
-            timeRange.endYear,
-            coreResult.birthInfo,
-            input.gender || 'male'
+          luckSequence = LuckCycleCalculator.calLuckyAge(
+            birthDate,
+            input.gender || 'male',
+            coreResult.chart.year.stem
           );
-          currentLiuNian = liuNian.find(l => l.year === currentYear);
-        } catch (lnErr) {
+        } catch (lsErr) {
           if (!this.config.lenient) {
-            throw lnErr;
+            throw lsErr;
           }
-          this.logger.warn('LiuNian calculation failed; continuing without yearly list (lenient)', lnErr as Error);
-          liuNian = undefined;
-          currentLiuNian = undefined;
+          this.logger.warn('Luck sequence calculation failed; continuing without it (lenient)', lsErr as Error);
         }
+
+        try {
+          daYun = DaYunCalculator.calculate(
+            coreResult.chart,
+            coreResult.birthInfo,
+            input.gender || 'male',
+            timeRange
+          );
+        } catch (dyErr) {
+          if (!this.config.lenient) {
+            throw dyErr;
+          }
+          this.logger.warn('DaYun calculation failed; returning empty list (lenient)', dyErr as Error);
+          daYun = [] as any;
+        }
+
+        // Add void branches to each DaYun period
+        daYun.forEach(period => {
+          period.voidBranches = LuckCycleCalculator.calculateVoidBranches(
+            period.stem,
+            period.branch
+          );
+        });
+
+        const currentYear = nowBeijingParts().year;
+        const currentAge = currentYear - input.year + 1;
+        currentDaYun = daYun.find(d => currentAge >= d.startAge && currentAge <= d.endAge);
+
+        // Always calculate LiuNian for the full DaYun range if time range is specified
+        if (timeRange.startYear && timeRange.endYear) {
+          try {
+            liuNian = LiuNianCalculator.calculate(
+              coreResult.chart,
+              input.year,
+              timeRange.startYear,
+              timeRange.endYear,
+              coreResult.birthInfo,
+              input.gender || 'male'
+            );
+            currentLiuNian = liuNian.find(l => l.year === currentYear);
+          } catch (lnErr) {
+            if (!this.config.lenient) {
+              throw lnErr;
+            }
+            this.logger.warn('LiuNian calculation failed; continuing without yearly list (lenient)', lnErr as Error);
+            liuNian = undefined;
+            currentLiuNian = undefined;
+          }
+        }
+
       }
-      
+
       // Step 6: Assemble result
       const result: BaziResult = {
         chart: coreResult.chart,
@@ -433,7 +438,9 @@ export class BaziService {
    * Generate cache key from input
    */
   private generateCacheKey(input: BaziInput): string {
-    const { year, month, day, hour, minute = 0, gender = 'male', longitude, options = {} } = input;
+    const { year, month, day, hour, minute = 0, longitude, options = {} } = input;
+    // 只排命盘时结果与性别无关，不分性别；其余情况缺性别按男命算，沿用原有的键
+    const gender = options.chartOnly ? 'any' : input.gender ?? 'male';
     // 未传经度（不做真太阳时）与 longitude: 0（按 0° 校正）是两种盘，不能共用缓存
     return `${year}-${month}-${day}-${hour}:${minute}-${gender}-${longitude ?? 'none'}-${JSON.stringify(options)}`;
   }
