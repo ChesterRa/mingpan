@@ -123,6 +123,98 @@ describe('MCP 服務器（InMemoryTransport 集成）', () => {
     });
   });
 
+  describe('當地鐘面不存在或出現兩次', () => {
+    const run = async (name: string, args: Record<string, unknown>) => {
+      const res = await client.callTool({ name, arguments: args });
+      return { isError: !!res.isError, text: (res.content as { type: string; text: string }[])[0].text };
+    };
+    const ny = { gender: 'male', timezone: 'America/New_York' };
+    const gap = { ...ny, year: 2024, month: 3, day: 10, hour: 2, minute: 30 };
+    const overlap = { ...ny, year: 2024, month: 11, day: 3, hour: 1, minute: 30 };
+
+    it('撥快跳過的鐘面：不出盤，請對方核對', async () => {
+      const res = await run('bazi_basic', gap);
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain('America/New_York 當地沒有 2024-03-10 02:30 這個時刻（該時段被撥快跳過），請核對日期、時間與時區');
+      // 給了 utcOffset 也救不回一個不存在的時刻
+      expect((await run('bazi_basic', { ...gap, utcOffset: '-05:00' })).isError).toBe(true);
+    });
+
+    it('回撥重複的鐘面：未指明哪一次不出盤，按先後列出兩個偏移', async () => {
+      const res = await run('bazi_basic', overlap);
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain(
+        '2024-11-03 01:30 在 America/New_York 出現兩次（該時段回撥重複），依先後順序可用的 utcOffset 為 "-04:00"、"-05:00"。須先向使用者確認是第一次還是第二次；無法確認時請勿猜測。'
+      );
+      // 只列兩個可原樣傳回的值，不推薦其中一個，也不帶 UTC 前綴
+      expect(res.text).not.toMatch(/如 "|UTC[+-]/);
+    });
+
+    it('用 utcOffset 指明後各得一張盤，兩次相差一小時', async () => {
+      const first = await run('bazi_basic', { ...overlap, utcOffset: '-04:00' });
+      const second = await run('bazi_basic', { ...overlap, utcOffset: '-05:00' });
+      expect(first.isError).toBe(false);
+      expect(second.isError).toBe(false);
+      expect(first.text).toContain('換算為北京時間 2024-11-03 13:30');
+      expect(second.text).toContain('換算為北京時間 2024-11-03 14:30');
+    });
+
+    it('utcOffset 不能替代時區：與實際偏移不符就報錯，平常時刻傳對了照常', async () => {
+      const wrong = await run('bazi_basic', { ...overlap, utcOffset: '+08:00' });
+      expect(wrong.isError).toBe(true);
+      expect(wrong.text).toContain('所給的 utcOffset 與 America/New_York 在 2024-11-03 01:30 的實際偏移不符。此鐘面在該時區出現兩次，依先後順序可用的 utcOffset 為 "-04:00"、"-05:00"。須先向使用者確認');
+      const usual = { ...ny, year: 1992, month: 6, day: 15, hour: 20 };
+      const plain = await run('bazi_basic', usual);
+      expect((await run('bazi_basic', { ...usual, utcOffset: '-04:00' })).text).toBe(plain.text);
+      const mismatch = await run('bazi_basic', { ...usual, utcOffset: '-05:00' });
+      expect(mismatch.isError).toBe(true);
+      expect(mismatch.text).toContain('的實際偏移（"-04:00"）不符');
+      expect(mismatch.text).toContain('此鐘面只出現一次，去掉 utcOffset 即可');
+    });
+
+    it('寫法無效、沒有時區、農曆輸入：都明確拒絕 utcOffset', async () => {
+      const malformed = await run('bazi_basic', { ...overlap, utcOffset: 'BAD\nMORE' });
+      expect(malformed.text).toContain('utcOffset 寫法無效：需為 ±HH:MM（歷史偏移可含秒，寫作 ±HH:MM:SS）');
+      expect(malformed.text).not.toContain('BAD');
+      expect(malformed.text).not.toContain('MORE');
+      const { timezone: _tz, ...noZone } = overlap;
+      expect((await run('bazi_basic', { ...noZone, utcOffset: '-04:00' })).text).toContain('utcOffset 只在提供 timezone');
+      expect((await run('bazi_basic', { ...overlap, isLunar: true, month: 10, utcOffset: '-04:00' })).text).toContain('utcOffset 不適用於農曆輸入');
+    });
+
+    it('1988 年上海回撥：帶 Asia/Shanghai 須指明哪一次；不帶時區與 Etc/GMT-9 的既有路徑不變', async () => {
+      const clock = { year: 1988, month: 9, day: 11, hour: 1, minute: 30, gender: 'male' };
+      const ambiguous = await run('bazi_basic', { ...clock, timezone: 'Asia/Shanghai' });
+      expect(ambiguous.isError).toBe(true);
+      expect(ambiguous.text).toContain('依先後順序可用的 utcOffset 為 "+09:00"、"+08:00"');
+      const first = await run('bazi_basic', { ...clock, timezone: 'Asia/Shanghai', utcOffset: '+09:00' });
+      expect(first.text).toContain('換算為北京時間 1988-09-11 00:30');
+      const fixed = await run('bazi_basic', { ...clock, timezone: 'Etc/GMT-9' });
+      expect(fixed.text).toContain('換算為北京時間 1988-09-11 00:30');
+      const noZone = await run('bazi_basic', clock);
+      expect(noZone.isError).toBe(false);
+      expect(noZone.text).toContain('回撥時段');
+    });
+
+    it('紫微與起課工具同樣不替人選時刻；16 個帶時區的入口都宣告 utcOffset', async () => {
+      expect((await run('ziwei_basic', overlap)).isError).toBe(true);
+      expect((await run('qimen_basic', { year: 2024, month: 11, day: 3, hour: 1, minute: 30, timezone: 'America/New_York' })).isError).toBe(true);
+      expect((await run('meihua_basic', { method: 'time', year: 2024, month: 3, day: 10, hour: 2, timezone: 'America/New_York' })).isError).toBe(true);
+      // 歷史地方平時的偏移帶秒，列出的值同樣能原樣傳回
+      const lmt = { year: 1900, month: 12, day: 31, hour: 23, minute: 57, gender: 'male', timezone: 'Asia/Shanghai' };
+      const lmtError = await run('bazi_basic', lmt);
+      expect(lmtError.text).toContain('可用的 utcOffset 為 "+08:05:43"、"+08:00"');
+      expect((await run('bazi_basic', { ...lmt, utcOffset: '+08:05:43' })).isError).toBe(false);
+      const { tools } = await client.listTools();
+      const props = (name: string) => (tools.find(t => t.name === name)!.inputSchema as { properties: Record<string, unknown> }).properties;
+      const zoned = tools.filter(t => 'timezone' in props(t.name)).map(t => t.name);
+      expect(zoned).toHaveLength(16);
+      for (const name of zoned) {
+        expect(props(name), name).toHaveProperty('utcOffset');
+      }
+    });
+  });
+
   describe('時區換算時寫明本次的時間基準', () => {
     const call = async (name: string, args: Record<string, unknown>) => {
       const res = await client.callTool({ name, arguments: args });

@@ -2,7 +2,7 @@
 
 **简体中文（主文档）** | [English](README.en.md) | [日本語](README.ja.md)
 
-[![Version](https://img.shields.io/badge/version-0.1.12-blue.svg)](https://github.com/ChesterRa/mingpan)
+[![Version](https://img.shields.io/badge/version-0.1.13-blue.svg)](https://github.com/ChesterRa/mingpan)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
 
 **命盘（Mingpan）** 是一个开源的中华传统术数 MCP 计算引擎，为 AI 应用提供命理排盘与占卜起卦能力。BaziWei 同时维护可直接使用的官方远程服务。
@@ -202,12 +202,13 @@ claude mcp add mingpan -- npx -y mingpan
 | isLunar   | boolean |      | 是否为农历输入，默认 false   |
 | isLeapMonth | boolean |    | 农历输入时所给月份是否为闰月，默认 false（v0.1.12+） |
 | timezone  | string  |      | IANA 时区名（如 `America/New_York`），默认北京标准时（UTC+8） |
+| utcOffset | string  |      | 仅在提供 `timezone` 且当地钟面出现两次时使用，指明是哪一次，如 `"+09:00"`（v0.1.13+） |
 
 ### 时区说明（v0.1.4+）
 
 - 未提供 `timezone` 时，输入时间按**北京标准时（UTC+8）**排盘，不扣除夏令时
 - 海外出生/起卦时提供 `timezone` 参数，系统将当地墙钟时间换算为北京时间后计算。只带 `timezone` 时，八字四柱都按换算后的北京时间排；同时带出生地 `longitude` 时，日柱、时柱改按出生地真太阳时。不同的时间基准可能改变日柱或时柱，输出首行会写明本次采用的基准（v0.1.12+）
-- 提供 `timezone` 时按运行环境的 IANA 时区数据换算；夏令时切换时不存在或出现两次的钟面时刻，仍需调用方另行确认
+- 提供 `timezone` 时按运行环境的 IANA 时区数据换算。夏令时开始时被跳过的钟面在当地不存在，返回错误；夏令时结束时回拨而出现两次的钟面，返回错误并按先后列出两个 UTC 偏移，确认后加传 `utcOffset` 重新调用（v0.1.13+）。`utcOffset` 须与该时区在这个钟面的实际偏移之一相符，不能用来替代 `timezone`；不带 `timezone` 或农历输入时不接受它。时区数据随运行环境的版本而定，新近调整过的地区可能尚未反映
 - 中国大陆 1986–1991 年夏令时期间记录的钟表时间，请用公历日期并传 `timezone: "Asia/Shanghai"`；农历输入不做时区换算，传了 `timezone` 也不使用。没有做时区换算且输入落在这六年的夏令时（含切换日重复或跳过的一小时）时，0.1.9 起输出开头会附提示，说明对应的标准时或该时刻当日不存在；需要重排时，农历输入的提示会说明如何改用公历；四柱照常按输入排出，输入已是标准时可忽略提示
 - 八字提供 `longitude` 时，日柱、时柱按出生地真太阳时排算，23:00 换日。年柱、月柱与起运按出生时刻对照节气，不受经度影响。
 - 紫微按换算后的北京时间的农历日期与时辰排盘，不使用出生地经度；不同的时间基准可能改变命宫与星曜。
@@ -279,6 +280,7 @@ npm run dev  # 监听变化
 
 | 版本 | 说明 |
 | ---- | ---- |
+| [0.1.13](docs/release-notes-0.1.13.md) | 带 `timezone` 的公历输入若落在当地不存在的钟面（夏令时开始时跳过）或出现两次的钟面（结束时回拨），不再默默选一个时刻排盘：前者报错，后者要求用 `utcOffset` 指明是哪一次。 |
 | [0.1.12](docs/release-notes-0.1.12.md) | 农历输入支持闰月（`isLunar: true` 且 `isLeapMonth: true`），不再把闰月生日按普通月份排；八字与紫微在公历输入发生时区换算时写明本次按哪个时间排盘，工具说明列出三种时间基准。排盘算法不变。 |
 | [0.1.11](docs/release-notes-0.1.11.md) | 全部 18 个工具加上只读行为标注；官网新增独立的隐私说明页；直接写控制台的错误路径只记录错误类别。工具名称、参数与输出不变。 |
 | [0.1.10](docs/release-notes-0.1.10.md) | npm 包内置与官方 Worker 相同的锁定运行依赖。修正紫微酉宫亮度、流月日期，统一繁体输出标签并准备 MCP Registry 描述。 |

@@ -22,6 +22,7 @@ import {
   hourField,
   timezoneField,
   isLeapMonthField,
+  utcOffsetField,
   normalizeBirthInfo,
   textResult,
   timezoneNote,
@@ -117,6 +118,7 @@ export function registerDivinationTools(server: McpServer): void {
       isLunar: z.boolean().optional().default(false).describe('輸入是否為農曆，默認 false'),
       isLeapMonth: isLeapMonthField,
       timezone: timezoneField,
+      utcOffset: utcOffsetField,
       upperNumber: z.number().int().min(1).optional().describe('上卦數（number 模式必填）'),
       lowerNumber: z.number().int().min(1).optional().describe('下卦數（number 模式必填）'),
       yaoNumber: z.number().int().min(1).optional().describe('動爻數（可選，默認用上下卦數之和）'),
@@ -136,6 +138,7 @@ export function registerDivinationTools(server: McpServer): void {
         isLunar,
         isLeapMonth: args.isLeapMonth,
         timezone: args.timezone,
+        utcOffset: args.utcOffset,
       });
       year = normalized.year;
       month = normalized.month;
@@ -197,6 +200,7 @@ export function registerDivinationTools(server: McpServer): void {
       isLunar: z.boolean().optional().default(false).describe('輸入是否為農曆，默認 false'),
       isLeapMonth: isLeapMonthField,
       timezone: timezoneField,
+      utcOffset: utcOffsetField,
       // 專家模式：顯式曆法量
       jieqi: z.string().optional().describe('【專家模式】節氣（如：立春、驚蟄，簡繁均可）'),
       lunarMonth: z.number().int().min(1).max(12).optional().describe('【專家模式】農曆月份（1-12）'),
@@ -218,6 +222,7 @@ export function registerDivinationTools(server: McpServer): void {
         isLunar: args.isLunar,
         isLeapMonth: args.isLeapMonth,
         timezone: args.timezone,
+        utcOffset: args.utcOffset,
       });
 
       const result = daliurenService.calculateFromTime({

@@ -61,6 +61,10 @@ export const timezoneField = z.string().optional().describe(
   'IANA 時區名（如 America/New_York）。默認按北京標準時（UTC+8）排盤，不扣夏令時；中國大陸 1986–1991 年夏令時期間記錄的鐘錶時間請傳 Asia/Shanghai。設置後輸入時間按此時區換算為北京時間排盤。農曆輸入不做時區換算，需要換算時請改傳公曆日期'
 );
 
+export const utcOffsetField = z.string().optional().describe(
+  '僅按公曆時間排盤或起課、提供了 timezone、且當地鐘面在該時區出現兩次（夏令時結束回撥的重複時段）時使用：指明是哪一次的 UTC 偏移，寫作 ±HH:MM（如 "+09:00"、"-04:00"；歷史偏移可含秒，寫作 ±HH:MM:SS），須與該時區在這個鐘面的實際偏移之一相符。平常不需要；不能用它替代 timezone'
+);
+
 /** 出生/起卦時間字段（公曆或農曆，含可選時區） */
 export const birthTimeFields = {
   year: yearField,
@@ -71,6 +75,7 @@ export const birthTimeFields = {
   isLunar: isLunarField,
   isLeapMonth: isLeapMonthField,
   timezone: timezoneField,
+  utcOffset: utcOffsetField,
 };
 
 /** 八字與紫微共用的出生資料 */
@@ -96,6 +101,7 @@ export interface NormalizableBirthInfo {
   isLunar?: boolean;
   isLeapMonth?: boolean;
   timezone?: string;
+  utcOffset?: string;
 }
 
 export interface NormalizedBirthInfo<T> {
@@ -125,6 +131,7 @@ export function normalizeBirthInfo<T extends NormalizableBirthInfo>(input: T): N
     isLunar: input.isLunar,
     isLeapMonth: input.isLeapMonth,
     timezone: input.timezone,
+    utcOffset: input.utcOffset,
   });
 
   return {
@@ -138,6 +145,7 @@ export function normalizeBirthInfo<T extends NormalizableBirthInfo>(input: T): N
       isLunar: false, // 歸一化後一律為公曆（北京時間）
       isLeapMonth: false,
       timezone: undefined,
+      utcOffset: undefined,
     },
     isLunarInput: normalized.isLunarInput,
     sourceTimezone: normalized.sourceTimezone,

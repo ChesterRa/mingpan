@@ -73,10 +73,11 @@ LLMは干支・節気・暦の換算を確実には行えません——推論�
 ## ドキュメント
 
 - [README（简体中文・正本）](README.md) — パラメータ完全リファレンス
+- [v0.1.13 リリースノート（中国語）](docs/release-notes-0.1.13.md)
 - [v0.1.12 リリースノート（中国語）](docs/release-notes-0.1.12.md)
 - [v0.1.11 リリースノート（中国語）](docs/release-notes-0.1.11.md)
 - [v0.1.10 リリースノート（中国語）](docs/release-notes-0.1.10.md)
 - [v0.1.9 リリースノート（中国語）](docs/release-notes-0.1.9.md)
 - [v0.1.8 リリースノート（中国語）](docs/release-notes-0.1.8.md)
 
-Apache-2.0 · 本ページは簡潔版です。詳細は中国語READMEが正本です。最終同期：**v0.1.12**
+Apache-2.0 · 本ページは簡潔版です。詳細は中国語READMEが正本です。最終同期：**v0.1.13**

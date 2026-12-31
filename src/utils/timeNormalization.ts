@@ -34,6 +34,8 @@ export interface BirthDateTimeInput {
   isLeapMonth?: boolean;
   /** IANA 時區名（公曆輸入的所在時區），默認北京時間 */
   timezone?: string;
+  /** 當地鐘面在該時區出現兩次時，指定是哪一次的 UTC 偏移（±HH:MM） */
+  utcOffset?: string;
 }
 
 export interface NormalizedBirthDateTime {
@@ -136,34 +138,138 @@ function beijingStandardWallClock(instant: Date): { year: number; month: number;
   };
 }
 
+const HOUR_MS = 3600 * 1000;
+
+// ============================================
+// Local wall clock → instant (0, 1 or 2 solutions)
+// ============================================
+
+/** 某個當地鐘面在指定時區對應的一個合法時刻 */
+export interface LocalTimeCandidate {
+  /** 該時刻的 UTC 毫秒 */
+  utcMs: number;
+  /** 當時的 UTC 偏移（秒，東正西負）；早年的地方平時可能不是整分 */
+  offsetSeconds: number;
+  /** 偏移的文字形式：±HH:MM，帶秒時為 ±HH:MM:SS */
+  offset: string;
+}
+
+/** 把偏移秒數寫成 ±HH:MM（非整分時 ±HH:MM:SS），東正西負 */
+export function formatUtcOffset(offsetSeconds: number): string {
+  const sign = offsetSeconds < 0 ? '-' : '+';
+  const abs = Math.abs(offsetSeconds);
+  const two = (n: number): string => String(n).padStart(2, '0');
+  const base = `${sign}${two(Math.floor(abs / 3600))}:${two(Math.floor((abs % 3600) / 60))}`;
+  return abs % 60 === 0 ? base : `${base}:${two(abs % 60)}`;
+}
+
+/**
+ * 求當地鐘面在指定時區對應的全部合法時刻，由早到晚。
+ *
+ * - 一個：平常情況。
+ * - 零個：鐘面落在撥快跳過的時段（如夏令時開始、或整日跳過的日界線調整），當地沒有這個時刻。
+ * - 兩個：鐘面落在回撥重複的時段，同一讀數出現兩次，偏移不同。
+ *
+ * 做法：在鐘面前後各 36 小時內取樣當地可能生效的偏移，逐一驗證
+ * 「以此偏移換回的時刻，當時的偏移確實是它」。不猜哪一次才是使用者的意思。
+ */
+export function resolveLocalTime(
+  wall: { year: number; month: number; day: number; hour: number; minute?: number },
+  timeZone: string
+): LocalTimeCandidate[] {
+  validateTimezone(timeZone);
+  validateSolarDate(wall.year, wall.month, wall.day);
+  const asUTC = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute ?? 0);
+  const offsets = new Set<number>();
+  for (const probeHours of [-36, -24, -12, 0, 12, 24, 36]) {
+    offsets.add(tzOffsetMs(new Date(asUTC + probeHours * HOUR_MS), timeZone));
+  }
+  const candidates: LocalTimeCandidate[] = [];
+  for (const offsetMs of offsets) {
+    const utcMs = asUTC - offsetMs;
+    if (tzOffsetMs(new Date(utcMs), timeZone) !== offsetMs) continue;
+    const offsetSeconds = Math.round(offsetMs / 1000);
+    candidates.push({ utcMs, offsetSeconds, offset: formatUtcOffset(offsetSeconds) });
+  }
+  return candidates.sort((a, b) => a.utcMs - b.utcMs);
+}
+
+/** 解析 ±HH:MM（或 ±HH:MM:SS）為偏移秒數；寫法不合時返回 undefined */
+function parseUtcOffset(text: string): number | undefined {
+  const m = /^([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(text.trim());
+  if (!m) return undefined;
+  const [hours, minutes, seconds] = [Number(m[2]), Number(m[3]), Number(m[4] ?? 0)];
+  if (hours > 18 || minutes > 59 || seconds > 59) return undefined;
+  return (m[1] === '-' ? -1 : 1) * (hours * 3600 + minutes * 60 + seconds);
+}
+
+/**
+ * 把帶時區的公曆鐘面定到唯一的時刻（UTC 毫秒）。
+ * 鐘面不存在、或出現兩次而未指明哪一次時不出盤：替人選一個時刻，
+ * 得到的盤可能差一個時辰，而拿到盤的人無從得知。
+ */
+function resolveUniqueInstant(
+  wall: { year: number; month: number; day: number; hour: number; minute: number },
+  timeZone: string,
+  utcOffset?: string
+): number {
+  const two = (n: number): string => String(n).padStart(2, '0');
+  const clock = `${wall.year}-${two(wall.month)}-${two(wall.day)} ${two(wall.hour)}:${two(wall.minute)}`;
+  const candidates = resolveLocalTime(wall, timeZone);
+
+  if (candidates.length === 0) {
+    throw new Error(`${timeZone} 當地沒有 ${clock} 這個時刻（該時段被撥快跳過），請核對日期、時間與時區`);
+  }
+
+  let wanted: number | undefined;
+  if (utcOffset !== undefined) {
+    wanted = parseUtcOffset(utcOffset);
+    if (wanted === undefined) {
+      // 不回顯未驗證的輸入：它可能含換行或任意文字
+      throw new Error('utcOffset 寫法無效：需為 ±HH:MM（歷史偏移可含秒，寫作 ±HH:MM:SS），如 "+09:00"、"-04:00"');
+    }
+  }
+
+  // 列出可原樣傳回的值；兩個時不推薦其中任何一個
+  const usable = candidates.map(c => `"${c.offset}"`).join('、');
+  const confirmFirst = '須先向使用者確認是第一次還是第二次；無法確認時請勿猜測。';
+  if (wanted !== undefined) {
+    const match = candidates.find(c => c.offsetSeconds === wanted);
+    if (!match) {
+      throw new Error(
+        candidates.length > 1
+          ? `所給的 utcOffset 與 ${timeZone} 在 ${clock} 的實際偏移不符。此鐘面在該時區出現兩次，依先後順序可用的 utcOffset 為 ${usable}。${confirmFirst}utcOffset 不能替代 timezone。`
+          : `所給的 utcOffset 與 ${timeZone} 在 ${clock} 的實際偏移（${usable}）不符。utcOffset 只用來指明重複鐘面是哪一次，不能替代 timezone；此鐘面只出現一次，去掉 utcOffset 即可。`
+      );
+    }
+    return match.utcMs;
+  }
+
+  if (candidates.length > 1) {
+    throw new Error(
+      `${clock} 在 ${timeZone} 出現兩次（該時段回撥重複），依先後順序可用的 utcOffset 為 ${usable}。${confirmFirst}`
+    );
+  }
+  return candidates[0].utcMs;
+}
+
 /**
  * 將指定時區的壁鐘時間換算為北京標準時間（UTC+8）壁鐘分量
  *
- * 演算法：先假設輸入為 UTC 得到猜測時刻，再用該時刻的實際偏移量迭代修正
- * （兩輪即可收斂至秒級偏移，第三輪兜底 DST 邊界）。
- * 輸入側使用 Intl（正確處理各國歷史夏令時，如 1986-1991 中國夏令時），
- * 輸出側使用固定 +8（命理標準時口徑），全程與宿主機時區無關。
+ * 輸入側用 Intl 的時區資料定出唯一時刻（鐘面不存在、或重複而未指明哪一次時報錯），
+ * 輸出側用固定 +8（命理標準時口徑），全程與宿主機時區無關。
  */
 export function convertToBeijingWallClock(
   input: { year: number; month: number; day: number; hour: number; minute: number },
-  timeZone: string
+  timeZone: string,
+  utcOffset?: string
 ): { year: number; month: number; day: number; hour: number; minute: number } {
-  validateTimezone(timeZone);
-
-  const asUTC = Date.UTC(input.year, input.month - 1, input.day, input.hour, input.minute);
-  let guess = asUTC;
-  for (let i = 0; i < 3; i++) {
-    guess = asUTC - tzOffsetMs(new Date(guess), timeZone);
-  }
-
-  return beijingStandardWallClock(new Date(guess));
+  return beijingStandardWallClock(new Date(resolveUniqueInstant(input, timeZone, utcOffset)));
 }
 
 // ============================================
 // China DST 1986–1991 (table-based, no Intl)
 // ============================================
-
-const HOUR_MS = 3600 * 1000;
 
 /**
  * 中國大陸 1986–1991 年全國夏令時起止日（[月, 日]；國務院辦公廳通知，與 IANA tzdata Rule PRC 一致）
@@ -243,6 +349,9 @@ export function normalizeBirthDateTime(input: BirthDateTimeInput): NormalizedBir
         );
       }
     }
+    if (input.utcOffset !== undefined) {
+      throw new Error('utcOffset 不適用於農曆輸入：農曆日期不做時區換算');
+    }
     const lunar = Lunar.fromYmd(input.year, input.isLeapMonth ? -input.month : input.month, input.day);
     const s = lunar.getSolar();
     solar = { year: s.getYear(), month: s.getMonth(), day: s.getDay(), hour: input.hour, minute };
@@ -252,8 +361,11 @@ export function normalizeBirthDateTime(input: BirthDateTimeInput): NormalizedBir
   // 公曆輸入：先確認日期存在，再做時區換算（含北京時區歷史夏令時的歸一化）
   validateSolarDate(solar.year, solar.month, solar.day);
   if (input.timezone) {
-    solar = convertToBeijingWallClock(solar, input.timezone);
+    solar = convertToBeijingWallClock(solar, input.timezone, input.utcOffset);
     return { ...solar, isLunarInput, sourceTimezone: input.timezone };
+  }
+  if (input.utcOffset !== undefined) {
+    throw new Error('utcOffset 只在提供 timezone 且當地鐘面出現兩次時使用；未提供 timezone 時請去掉它');
   }
 
   return { ...solar, isLunarInput };

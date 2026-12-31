@@ -66,14 +66,15 @@ describe('convertToBeijingWallClock', () => {
     expect(r).toEqual({ year: 2024, month: 6, day: 1, hour: 12, minute: 5 });
   });
 
-  it('DST 切換日（不存在的本地時刻）：結果仍確定且可複現', () => {
-    // 2024-03-10 02:30 在紐約不存在（春季撥快）；斷言兩次調用結果一致且落在合理範圍
+  it('DST 切換日（不存在的本地時刻）：報錯，不替人選一個時刻', () => {
+    // 2024-03-10 02:30 在紐約不存在（春季撥快）
     const input = { year: 2024, month: 3, day: 10, hour: 2, minute: 30 };
-    const r1 = convertToBeijingWallClock(input, 'America/New_York');
-    const r2 = convertToBeijingWallClock(input, 'America/New_York');
-    expect(r1).toEqual(r2);
-    expect(r1.hour).toBeGreaterThanOrEqual(14);
-    expect(r1.hour).toBeLessThanOrEqual(16);
+    expect(() => convertToBeijingWallClock(input, 'America/New_York')).toThrow(
+      'America/New_York 當地沒有 2024-03-10 02:30 這個時刻'
+    );
+    // 跳過時段的前後一分鐘照常換算
+    expect(convertToBeijingWallClock({ ...input, hour: 1, minute: 59 }, 'America/New_York')).toEqual({ ...input, hour: 14, minute: 59 });
+    expect(convertToBeijingWallClock({ ...input, hour: 3, minute: 0 }, 'America/New_York')).toEqual({ ...input, hour: 15, minute: 0 });
   });
 
   it('換算結果與宿主機時區無關（UTC 與上海兩種宿主下間接一致）', () => {
@@ -121,12 +122,14 @@ describe('detectBeijingDst（未傳 timezone 時的北京夏令時判定）', ()
     });
   });
 
-  it('結束日 01:00–01:59 出現兩次：傳 Asia/Shanghai 取第二次，傳 Etc/GMT-9 取第一次（早一小時）', () => {
+  it('結束日 01:00–01:59 出現兩次：傳 Asia/Shanghai 須指明哪一次，傳 Etc/GMT-9 仍取第一次（早一小時）', () => {
     for (const minute of [0, 30, 59]) {
       const clock = { year: 1988, month: 9, day: 11, hour: 1, minute };
       const standard = { ...clock, hour: 0 };
       expect(detectBeijingDst(clock)).toEqual({ kind: 'repeated', clock, standard });
-      expect(convertToBeijingWallClock(clock, 'Asia/Shanghai')).toEqual(clock);
+      expect(() => convertToBeijingWallClock(clock, 'Asia/Shanghai')).toThrow('出現兩次（該時段回撥重複），依先後順序可用的 utcOffset 為 "+09:00"、"+08:00"');
+      expect(convertToBeijingWallClock(clock, 'Asia/Shanghai', '+08:00')).toEqual(clock);
+      expect(convertToBeijingWallClock(clock, 'Asia/Shanghai', '+09:00')).toEqual(standard);
       expect(convertToBeijingWallClock(clock, 'Etc/GMT-9')).toEqual(standard);
     }
   });
