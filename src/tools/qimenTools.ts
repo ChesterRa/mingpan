@@ -122,8 +122,8 @@ export function registerQimenTools(server: McpServer): void {
 - 主客落宮與生克關係（涉及雙方的事類）
 - 年命落宮（可選）
 
-定位說明：用神吉凶、格局利弊等判斷無權威統一口徑，
-請由 AI 結合盤面（含格局檢測）自行分析。
+定位說明：輸出含完整盤面與格局檢測，以及上述用神資料；
+不判斷用神吉凶或格局利弊，這類判斷無權威統一口徑。
 
 輸出為結構化 Markdown，便於 AI 斷卦分析。`,
     inputSchema: {
