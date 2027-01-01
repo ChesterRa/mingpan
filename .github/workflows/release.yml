@@ -69,6 +69,34 @@ jobs:
           tail -n +3 "docs/release-notes-${GITHUB_REF_NAME#v}.md" > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
 
+      # npm 收到新版后要先处理几分钟才对外可见（0.1.11 约 2.6 分钟、0.1.13 约 4.1 分钟），
+      # mcp-publisher 的重试约 3.8 分钟就放弃；先等 npm 查得到 Registry 要核对的这一版
+      - name: Wait until npm serves this version
+        run: |
+          identifier=$(jq -er '.packages[] | select(.registryType == "npm") | .identifier' server.json)
+          version=$(jq -er '.packages[] | select(.registryType == "npm") | .version' server.json)
+          url="https://registry.npmjs.org/$identifier/$version"
+          start=$SECONDS
+          deadline=$((start + 900))
+          while true; do
+            remaining=$((deadline - SECONDS))
+            (( remaining > 0 )) || break
+            # 任何 curl 失败都算没取到，包括收到 200 头后正文超时
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+              --max-time "$((remaining < 20 ? remaining : 20))" "$url") || status=000
+            if [ "$status" = 200 ]; then
+              echo "npm serves $identifier@$version after $((SECONDS - start)) s"
+              exit 0
+            fi
+            remaining=$((deadline - SECONDS))
+            (( remaining > 0 )) || break
+            pause=$((remaining < 15 ? remaining : 15))
+            echo "npm answered $status for $identifier@$version; checking again in $pause s"
+            sleep "$pause"
+          done
+          echo "::error::npm still does not serve $identifier@$version after 15 minutes; re-run this job once it does"
+          exit 1
+
       - name: Update the MCP Registry entry
         run: |
           curl --fail --location --silent --show-error --output "$RUNNER_TEMP/publisher.tgz" \
