@@ -161,7 +161,10 @@ async function isBodyTooLarge(request: Request): Promise<boolean> {
     }
     bytesRead += value.byteLength;
     if (bytesRead > MAX_BODY_BYTES) {
-      await reader.cancel();
+      // clone 与原请求体是同一个流 tee 出的两支。按 Streams 标准，只取消一支时，
+      // cancel() 要等另一支也取消才结束；原请求体此后不再读取，等下去会一直挂着
+      // （Node 如此，workerd 不会）。所以不等它结束，只吞掉可能的拒绝。
+      void reader.cancel().catch(() => {});
       return true;
     }
   }

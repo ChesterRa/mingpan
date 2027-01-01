@@ -144,6 +144,45 @@ describe('HTTP 入口（Streamable HTTP 无状态）', () => {
     expect(rateLimitKey).toBe('mcp:203.0.113.9');
   });
 
+  it('未声明长度的请求体按实际字节数限制', async () => {
+    // 没有 Content-Length 时，入口读 clone 计数。整段送达与按 16 KiB 分块送达各测一次：
+    // 正好 64 KiB 照常处理，多一个字节回 413，且不能卡在取消读取上。
+    const limit = 64 * 1024;
+    const payload = (size: number) => new TextEncoder().encode(
+      JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }).padEnd(size),
+    );
+    const inChunks = (bytes: Uint8Array) => new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += 16 * 1024) {
+          controller.enqueue(bytes.slice(i, i + 16 * 1024));
+        }
+        controller.close();
+      },
+    });
+
+    for (const [size, status] of [[limit, 200], [limit + 1, 413]] as const) {
+      for (const chunked of [false, true]) {
+        const req = new Request(BASE, {
+          method: 'POST',
+          headers: {
+            host: 'test.example.com',
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+          },
+          body: chunked ? inChunks(payload(size)) : payload(size),
+          duplex: 'half',
+        });
+        expect(req.headers.get('content-length')).toBeNull();
+        const res = await handleWorkerRequest(req, TEST_ENV);
+        const label = `${size} bytes${chunked ? ' in 16 KiB chunks' : ''}`;
+        expect(res.status, label).toBe(status);
+        if (status === 200) {
+          expect(await res.text(), label).toContain('"name":"bazi_basic"');
+        }
+      }
+    }
+  }, 10_000);
+
   it('新版客户端可完成 2026-07-28 协议协商并调用工具', async () => {
     const localFetch: typeof fetch = async (input, init) => {
       const original = new Request(input, init);
