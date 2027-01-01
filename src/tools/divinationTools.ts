@@ -65,7 +65,9 @@ export function registerDivinationTools(server: McpServer): void {
 
 輸出為 Markdown 格式，便於 AI 分析解讀。`,
     inputSchema: {
-      yaoValues: z.tuple([yaoValue, yaoValue, yaoValue, yaoValue, yaoValue, yaoValue])
+      // 六項同一 schema，用定長陣列：JSON Schema 只需 items＋minItems/maxItems，
+      // 不必用僅 2020-12 才認的 prefixItems 與 items: false
+      yaoValues: z.array(yaoValue).length(6)
         .describe('六個爻值（自下而上，初爻到上爻）。6=老陰(動), 7=少陽(靜), 8=少陰(靜), 9=老陽(動)'),
       ...birthTimeFields,
     },

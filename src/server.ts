@@ -13,7 +13,14 @@ import { registerQimenTools } from "./tools/qimenTools";
 import { registerCalendarTools } from "./tools/calendarTools";
 
 export const SERVER_NAME = "mingpan";
-export const SERVER_VERSION = "0.1.14";
+export const SERVER_VERSION = "0.1.15";
+
+/**
+ * 單次 tools/call 參數中陣列元素與物件成員的總數上限。
+ * 合法輸入最多的是 liuyao_basic：10 個參數加 6 個爻值，共 16，這裡留四倍餘量。
+ * 超過時 SDK 直接回 isError，不再逐項校驗，避免大量參數耗盡記憶體。
+ */
+export const MAX_TOOL_INPUT_ELEMENTS = 64;
 
 export interface MingpanServerOptions {
   /**
@@ -33,6 +40,7 @@ export function createMingpanServer(options: MingpanServerOptions = {}): McpServ
       capabilities: {
         tools: {},
       },
+      maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS,
     }
   );
 

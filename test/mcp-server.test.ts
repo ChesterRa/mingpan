@@ -504,6 +504,24 @@ describe('MCP 服務器（InMemoryTransport 集成）', () => {
     expect(res.isError).toBe(true);
   });
 
+  it('參數數量上限：超過 64 個元素的調用回 isError，上限以內照常排盤', async () => {
+    const base = { yaoValues: [7, 8, 9, 6, 7, 8], year: 2025, month: 12, day: 19, hour: 10 };
+    const extraKeys = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`x${i}`, i]));
+    // 5 個參數＋6 個爻值＋40 個多餘鍵＝51，未超上限：多餘鍵照舊忽略
+    const within = await client.callTool({ name: 'liuyao_basic', arguments: { ...base, ...extraKeys(40) } });
+    expect(within.isError).toBeFalsy();
+    // 5＋6＋100＝111，超過上限
+    const over = await client.callTool({ name: 'liuyao_basic', arguments: { ...base, ...extraKeys(100) } });
+    expect(over.isError).toBe(true);
+  });
+
+  it('爻值 schema 是定長陣列，不用 prefixItems', async () => {
+    const { tools } = await client.listTools();
+    const yao = tools.find(t => t.name === 'liuyao_basic')!.inputSchema.properties!.yaoValues as Record<string, unknown>;
+    expect(yao).toMatchObject({ type: 'array', minItems: 6, maxItems: 6 });
+    expect(yao).not.toHaveProperty('prefixItems');
+  });
+
   it('奇門排盤：協議層調用返回九宮格文本', async () => {
     const res = await client.callTool({
       name: 'qimen_basic',

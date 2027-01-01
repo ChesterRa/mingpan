@@ -116,7 +116,7 @@ describe('HTTP 入口（Streamable HTTP 无状态）', () => {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'content-length': String(256 * 1024 + 1),
+        'content-length': String(64 * 1024 + 1),
       },
       body: '{}',
     });

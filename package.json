@@ -1,7 +1,7 @@
 {
   "name": "mingpan",
   "mcpName": "io.github.ChesterRa/mingpan",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "MCP service for Chinese metaphysics chart calculations: BaZi, ZiWei Dou Shu, LiuYao, MeiHua YiShu, DaLiuRen, and QiMen DunJia",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -56,13 +56,13 @@
   "author": "ChesterRa",
   "license": "Apache-2.0",
   "dependencies": {
-    "@modelcontextprotocol/server": "2.0.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "iztro": "2.6.5",
     "lunar-javascript": "1.7.7",
-    "zod": "4.4.3"
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.0.0",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^20.11.17",
     "typescript": "^5.3.3",
     "vitest": "4.1.11",

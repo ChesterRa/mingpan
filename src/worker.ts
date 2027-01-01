@@ -20,7 +20,9 @@ import {
 
 const MCP_PATH = "/mcp";
 const HEALTH_PATH = "/healthz";
-const MAX_BODY_BYTES = 256 * 1024;
+// 上限按整个请求体计算，包括客户端放在 _meta 里的元数据。常见请求只有数 KB；
+// 上限压低可以限制单个请求在解析时占用的内存
+const MAX_BODY_BYTES = 64 * 1024;
 
 const DEFAULT_ALLOWED_HOSTS = [
   "mingpan.bzwai.com",
@@ -52,6 +54,8 @@ export interface Env {
 const handler = createMcpHandler(
   () => createMingpanServer({ enableCalculationCache: false }),
   {
+    // 与上面的入口检查同一上限；SDK 在解析请求、建立服务实例之前先拒绝超大请求体
+    maxRequestBodySize: MAX_BODY_BYTES,
     onerror: (error) => {
       // 只记录错误类型，不记录可能包含用户输入的 message/stack。
       console.error(`[MCP] ${error.name || "Error"}`);
