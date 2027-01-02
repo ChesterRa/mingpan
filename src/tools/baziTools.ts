@@ -203,7 +203,6 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
     const startYear = normalized.year + startAge - 1;
 
     const options: BaziListOptions & { direction: '顺行' | '逆行'; startAge: number; startYear: number } = {
-      name: normalized.name,
       birthYear: normalized.year,
       birthMonth: normalized.month,
       birthDay: normalized.day,
@@ -263,7 +262,6 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
     );
 
     const options = {
-      name: normalized.name,
       birthYear: normalized.year,
       birthMonth: normalized.month,
       birthDay: normalized.day,
@@ -363,7 +361,6 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
     );
 
     const options = {
-      name: normalized.name,
       birthYear: normalized.year,
       birthMonth: normalized.month,
       birthDay: normalized.day,
@@ -472,7 +469,6 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
     const endDate = liuRiList.length > 0 ? liuRiList[liuRiList.length - 1].date : new Date();
 
     const options = {
-      name: normalized.name,
       birthYear: normalized.year,
       birthMonth: normalized.month,
       birthDay: normalized.day,

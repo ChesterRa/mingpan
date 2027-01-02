@@ -23,7 +23,6 @@ import { HourlyCalculator } from './calculators/HourlyCalculator';
 import { HoroscopeStarsCalculator } from './calculators/HoroscopeStarsCalculator';
 import { PalaceTransformer } from './transformers/PalaceTransformer';
 import { Logger } from '../../shared/logger';
-import { nowBeijingParts } from '../../utils/wallTime';
 
 export class ZiweiService {
   private adapter: IztroAdapter;
@@ -56,7 +55,7 @@ export class ZiweiService {
   /**
    * 计算紫微斗数命盘
    */
-  calculate(input: ZiweiInput): ZiweiResult {
+  calculate(input: ZiweiInput, queryYear = this.config.targetYear): ZiweiResult {
     const startTime = Date.now();
     
     // 不记录出生年月日、时刻、姓名、经度或排盘结果。
@@ -78,7 +77,14 @@ export class ZiweiService {
       // 获取基本信息
       const basicInfo = this.adapter.getBasicInfo();
       const fourPillars = this.adapter.getFourPillars();
+      // 以命盤的農曆年計虛歲，沿用適配器對晚子時的處理，不能從原公曆生日再推一次。
       const lunarDate = this.adapter.getLunarDate();
+      if (!lunarDate.year) {
+        throw new ZiweiCalculationError('無法取得命盤的農曆出生年', 'MISSING_LUNAR_YEAR');
+      }
+      if (queryYear !== undefined && queryYear < lunarDate.year) {
+        throw new ZiweiCalculationError('查詢年份不能早於命盤的農曆出生年', 'BEFORE_BIRTH_YEAR');
+      }
       
       // 获取宫位信息
       let palaces = this.adapter.getPalaces();
@@ -92,25 +98,25 @@ export class ZiweiService {
         basicInfo, 
         fourPillars,
         input.gender,
-        input.year
+        lunarDate.year
       );
       
       // 获取增强的大限信息（包含正确的天干地支）
       decades = DecadeCalculator.getEnhancedDecadeInfo(
         decades,
         this.adapter,
-        input.year
+        lunarDate.year
       );
       
       // 获取当前大限 - 使用目标年份或当前年份
-      const targetYear = this.config.targetYear || nowBeijingParts().year;
-      const targetAge = DecadeCalculator.getCurrentAge(input.year, targetYear);
+      const targetYear = queryYear ?? YearlyCalculator.currentLunarYear();
+      const targetAge = DecadeCalculator.getCurrentAge(lunarDate.year, targetYear);
       const currentDecade = DecadeCalculator.getCurrentDecade(targetAge, decades);
       
       // 计算流年信息（如果需要）
       let yearlyInfo;
-      if (this.config.includeYearlyInfo) {
-        yearlyInfo = YearlyCalculator.calculate(targetYear, input.year, palaces);
+      if (this.config.includeYearlyInfo && targetAge > 0) {
+        yearlyInfo = YearlyCalculator.calculate(targetYear, lunarDate.year, palaces);
       }
       
       // 计算四化信息（如果需要）
@@ -132,9 +138,8 @@ export class ZiweiService {
       }
       
       // 提取并应用流曜 - 使用目标年份构建日期
-      const targetYearForHoroscope = this.config.targetYear || nowBeijingParts().year;
-      const targetDate = `${targetYearForHoroscope}-01-01`;  // 使用目标年份的第一天
-      const horoscope = this.adapter.getHoroscope(targetDate);
+      // 取年中，避開元旦仍屬上一個農曆年的區間。
+      const horoscope = targetAge > 0 ? this.adapter.getHoroscope(`${targetYear}-06-15`) : undefined;
       const yearlyStars = HoroscopeStarsCalculator.extractYearlyStars(horoscope);
       const decadalStars = HoroscopeStarsCalculator.extractDecadalStars(horoscope);
       
@@ -216,7 +221,7 @@ export class ZiweiService {
     
     // 修正流年信息
     if (horoscope?.yearly) {
-      const targetYear = new Date(date).getUTCFullYear();
+      const targetYear = YearlyCalculator.getLunarYear(date);
       horoscope.yearly = YearlyCalculator.fixYearlyInfo(horoscope.yearly, targetYear);
     }
     
@@ -372,42 +377,42 @@ export class ZiweiService {
    * 获取小限信息
    */
   getMinorLimitInfo(
-    birthYear: number,
+    lunarBirthYear: number,
     targetYear: number
   ): ReturnType<typeof MinorLimitCalculator.calculate> {
-    return MinorLimitCalculator.calculate(this.adapter, birthYear, targetYear);
+    return MinorLimitCalculator.calculate(this.adapter, lunarBirthYear, targetYear);
   }
   
   /**
    * 获取小限列表（年龄范围）
    */
   getMinorLimitRange(
-    birthYear: number,
+    lunarBirthYear: number,
     startAge: number,
     endAge: number
   ): ReturnType<typeof MinorLimitCalculator.calculateRange> {
-    return MinorLimitCalculator.calculateRange(this.adapter, birthYear, startAge, endAge);
+    return MinorLimitCalculator.calculateRange(this.adapter, lunarBirthYear, startAge, endAge);
   }
   
   /**
    * 获取小限列表（年份范围）
    */
   getMinorLimitByYearRange(
-    birthYear: number,
+    lunarBirthYear: number,
     startYear: number,
     endYear: number
   ): ReturnType<typeof MinorLimitCalculator.calculateByYearRange> {
-    return MinorLimitCalculator.calculateByYearRange(this.adapter, birthYear, startYear, endYear);
+    return MinorLimitCalculator.calculateByYearRange(this.adapter, lunarBirthYear, startYear, endYear);
   }
   
   /**
    * 获取所有小限（1-96岁）
    */
   getAllMinorLimits(
-    birthYear: number,
+    lunarBirthYear: number,
     maxAge: number = 96
   ): ReturnType<typeof MinorLimitCalculator.calculateAll> {
-    return MinorLimitCalculator.calculateAll(this.adapter, birthYear, maxAge);
+    return MinorLimitCalculator.calculateAll(this.adapter, lunarBirthYear, maxAge);
   }
   
   /**

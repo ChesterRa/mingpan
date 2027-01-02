@@ -50,7 +50,6 @@ export const genderField = z.enum(['male', 'female']).describe('性別（影響�
 export const longitudeField = z.number().min(-180).max(180).optional().describe(
   '八字出生地經度（可選）。提供時，日柱、時柱按出生地真太陽時排算，23:00 換日；年柱、月柱與起運按出生時刻對照節氣，不受經度影響。未提供時，日柱、時柱按北京時間排（帶 timezone 時為換算後的北京時間）。'
 );
-export const nameField = z.string().optional().describe('命主姓名（可選）');
 
 export const isLunarField = z.boolean().optional().default(false).describe('輸入日期是否為農曆，默認公曆');
 export const isLeapMonthField = z.boolean().optional().default(false).describe(
@@ -82,7 +81,6 @@ export const birthTimeFields = {
 export const birthProfileFields = {
   ...birthTimeFields,
   gender: genderField,
-  name: nameField,
 };
 
 /** 八字另接受出生地經度 */

@@ -41,6 +41,10 @@ LLMs are unreliable at the computational half of Chinese divination: deriving ga
 | Qi Men Dun Jia | `qimen_basic`, `qimen_yongshen` | Rotating & flying styles, four pan types, chaibu/maoshan; yong-shen analysis with deterministic facts only |
 | Calendar primitives | `jieqi_query`, `calendar_convert` | 24 solar terms to the second (AI's most-hallucinated value) · Solar↔lunar conversion with leap months |
 
+`ziwei_basic` returns the natal chart by default. Add `targetYear: 2027` for the same annual table as `ziwei_liunian` for that year (1900–2100, no earlier than the lunar birth year on the chart). Set `includeDecades: false` to hide decade ages, the decade column and decade transformations, or `includeMutagen: false` to hide all transformations. With `detail: "simple"`, the natal summary can still be followed by the annual table.
+
+Zi Wei counts the lunar birth year as age one and adds a year at each Lunar New Year. The chart uses the next day from 23:00 Beijing time. The birth date shown is still the Beijing civil date. For example, January 20, 1990 falls in lunar year 1989, so the nominal age in lunar year 1994 is six.
+
 `calendar_convert` labels whole dates in UTC+8. The zodiac animal changes at Lunar New Year. The stem-branch year and month change at midnight on the date of Lichun and the respective monthly solar term (jie). For birth charts, `bazi_basic` uses the exact transition time and changes the day pillar at 23:00. Omit `hour` to see possible pillar combinations by time interval.
 
 ## Example output (`bazi_basic`)

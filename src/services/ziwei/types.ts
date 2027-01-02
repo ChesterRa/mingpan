@@ -212,7 +212,7 @@ export interface ZiweiResult {
   
   // 其他信息
   gender: 'male' | 'female';
-  birthYear: number;
+  birthYear: number; // 公曆出生年；虛歲按 lunarDate.year 計算
   language: string;
 }
 
@@ -223,7 +223,7 @@ export interface ZiweiServiceConfig {
   includeYearlyInfo?: boolean;
   includeMutagenInfo?: boolean;
   debug?: boolean;
-  targetYear?: number;  // 目标年份，用于计算特定年份的运限信息
+  targetYear?: number;  // 目标农历年，用于计算特定年份的运限信息
 }
 
 // ==================== 错误类型 ====================

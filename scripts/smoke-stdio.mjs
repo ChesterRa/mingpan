@@ -37,6 +37,12 @@ const goldens = [
 ];
 const calls = compareTimezones ? [
   ...goldens,
+  {
+    name: "ziwei_liunian",
+    args: { year: 1990, month: 1, day: 20, hour: 3, minute: 10, gender: "male", startYear: 1994, endYear: 1994 },
+    expected: /1994年 \| 甲戌年 \| 6歲.*命宮（6-15歲）/u,
+  },
+  { name: "ziwei_basic", args: { ...birth, targetYear: 2027 }, expected: /流年資訊.*2027年 \| 丁未年/su },
   { name: "bazi_basic", args: { ...birth, hour: 23 } },
   { name: "bazi_dayun", args: { ...birth, count: 3 } },
   { name: "bazi_liunian", args: { ...birth, startYear: 2025, endYear: 2026 } },

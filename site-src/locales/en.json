@@ -218,13 +218,13 @@
     "title": "Privacy",
     "metaDescription": "How the official Mingpan remote MCP service handles chart requests: no account, and no birth parameters or results are kept.",
     "updatedLabel": "Last updated",
-    "updated": "2027-01-01",
+    "updated": "2027-01-02",
     "backHome": "Back to Mingpan",
     "intro": "This page explains how the official Mingpan remote service (mingpan.bzwai.com/mcp) and this website handle data. The service only computes. It needs no account or API key.",
     "sections": [
       {
         "title": "What is processed",
-        "body": "When your AI client calls a tool, it sends birth or casting parameters: date, time, gender, and any name, time zone or longitude you choose to give. They are used only for that one calculation and are processed in memory. After the result is returned, Mingpan keeps neither the parameters nor the result, and it builds no database of personal charts."
+        "body": "Depending on the tool, your AI client may send a birth or casting date, time, gender, time zone or longitude. No name is needed. The tools ignore names sent by older clients. Calculation parameters are used only for that one calculation and are processed in memory. After the result is returned, Mingpan keeps neither the parameters nor the result, and it builds no database of personal charts."
       },
       {
         "title": "Rate limiting",

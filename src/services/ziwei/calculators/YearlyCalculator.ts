@@ -9,6 +9,8 @@ import {
   EARTHLY_BRANCHES,
   HEAVENLY_STEMS
 } from '../types';
+import { Solar } from 'lunar-javascript';
+import { nowBeijingParts } from '../../../utils/wallTime';
 import { calculateNominalAge } from '../../../utils/ageCalculator';
 
 export class YearlyCalculator {
@@ -34,11 +36,11 @@ export class YearlyCalculator {
    */
   static calculate(
     year: number,
-    birthYear: number,
+    lunarBirthYear: number,
     palaces: Palace[]
   ): YearlyInfo {
     // 计算虚岁
-    const age = calculateNominalAge(birthYear, year);
+    const age = calculateNominalAge(lunarBirthYear, year);
     
     // 获取流年天干地支
     const { stem, branch } = this.getYearStemBranch(year);
@@ -108,16 +110,14 @@ export class YearlyCalculator {
   static getLunarYear(date: string): number {
     const [year, month, day] = date.split('-').map(Number);
     
-    // 农历新年通常在1月21日至2月20日之间
-    // 简化判断：如果在1-2月，可能属于上一年
-    if (month === 1 || (month === 2 && day < 20)) {
-      // TODO: 需要更精确的农历转换
-      return year - 1;
-    }
-    
-    return year;
+    return Solar.fromYmd(year, month, day).getLunar().getYear();
   }
-  
+
+  static currentLunarYear(): number {
+    const { year, month, day } = nowBeijingParts();
+    return Solar.fromYmd(year, month, day).getLunar().getYear();
+  }
+
   /**
    * 获取流年宫位名称映射
    */

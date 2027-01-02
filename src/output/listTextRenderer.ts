@@ -85,7 +85,6 @@ const SOLAR_TERM_MONTHS: { [key: number]: { term: string; nextTerm: string } } =
  * 八字基礎頭部選項（擴展自 BaziListOptions）
  */
 export interface BaziBaseHeaderOptions {
-  name?: string;
   /** 提供經度時的真太陽時（北京牆鐘載體）；農曆生日與日柱、時柱同按此計，與 bazi_basic 一致 */
   trueSolarTime?: Date;
   birthYear: number;
@@ -106,7 +105,6 @@ export interface BaziBaseHeaderOptions {
  * 紫微基礎頭部選項
  */
 export interface ZiweiBaseHeaderOptions {
-  name?: string;
   birthYear: number;
   birthMonth: number;
   birthDay: number;
@@ -218,7 +216,6 @@ function formatMutagenLineForHeader(label: string, info?: any): string {
 // ==================== 八字列表渲染器 ====================
 
 export interface BaziListOptions {
-  name?: string;
   /** 提供經度時的真太陽時（北京牆鐘載體）；農曆生日與日柱、時柱同按此計，與 bazi_basic 一致 */
   trueSolarTime?: Date;
   birthYear: number;
@@ -435,7 +432,6 @@ export function renderBaziLiuRiList(
 // ==================== 紫微列表渲染器 ====================
 
 export interface ZiweiListOptions {
-  name?: string;
   birthYear: number;
   birthMonth: number;
   birthDay: number;
@@ -448,6 +444,10 @@ export interface ZiweiListOptions {
   shenGongStars?: string[];
   palaces?: any[];  // 完整宮位數據，用於獲取各宫主星
   mutagenInfo?: any; // 四化資訊（包含 natal, decadal, yearly 等）
+}
+
+function decadeName(palace: string): string {
+  return palace === '童限' ? palace : `${palace}限`;
 }
 
 /**
@@ -503,6 +503,7 @@ function formatMutagenLine(label: string, info?: any): string {
 export function renderZiweiDaXianList(
   decades: DecadeInfo[],
   options: ZiweiListOptions & {
+    lunarBirthYear: number;
     direction: '顺行' | '逆行';
     mingGongHeavenlyStem?: string;
     mingGongEarthlyBranch?: string;
@@ -511,7 +512,6 @@ export function renderZiweiDaXianList(
   const lines: string[] = [];
 
   lines.push(...renderZiweiBaseHeader({
-    name: options.name,
     birthYear: options.birthYear,
     birthMonth: options.birthMonth,
     birthDay: options.birthDay,
@@ -532,13 +532,13 @@ export function renderZiweiDaXianList(
   lines.push(`大限方向：${formatChartLabel(options.direction)}`);
   lines.push('');
 
-  lines.push('序號 | 虛歲範圍 | 公曆年範圍 | 大限宮位 | 宮內主星 | 大限四化');
+  lines.push('序號 | 虛歲範圍 | 農曆年範圍 | 大限宮位 | 宮內主星 | 大限四化');
   lines.push('-----|---------|-----------|---------|--------|--------');
 
   for (const decade of decades) {
     const index = (decade.index + 1).toString().padStart(3, ' ');
     const ageRange = `${decade.startAge}-${decade.endAge}歲`;
-    const yearRange = `${options.birthYear + decade.startAge - 1}-${options.birthYear + decade.endAge - 1}`;
+    const yearRange = `${options.lunarBirthYear + decade.startAge - 1}-${options.lunarBirthYear + decade.endAge - 1}`;
     const palaceName = decade.palaceName || PALACE_NAMES[decade.palaceIndex] || '-';
 
     const stars = getPalaceStars(options.palaces, decade.palaceIndex);
@@ -586,7 +586,6 @@ export function renderZiweiXiaoXianList(
   const lines: string[] = [];
 
   lines.push(...renderZiweiBaseHeader({
-    name: options.name,
     birthYear: options.birthYear,
     birthMonth: options.birthMonth,
     birthDay: options.birthDay,
@@ -605,7 +604,7 @@ export function renderZiweiXiaoXianList(
 
   if (options.currentDecade) {
     lines.push('=== 大限資訊 ===');
-    lines.push(`當前大限：${options.currentDecade.palaceName}限（${options.currentDecade.startAge}-${options.currentDecade.endAge}歲）`);
+    lines.push(`當前大限：${decadeName(options.currentDecade.palaceName)}（${options.currentDecade.startAge}-${options.currentDecade.endAge}歲）`);
     lines.push('');
   }
 
@@ -613,7 +612,7 @@ export function renderZiweiXiaoXianList(
   lines.push(`查詢範圍：${options.startAge}-${options.endAge}歲`);
   lines.push('');
 
-  lines.push('虛歲 | 公曆年 | 小限干支 | 小限宮位 | 宮內主星 | 所屬大限 | 小限四化');
+  lines.push('虛歲 | 農曆年 | 小限干支 | 小限宮位 | 宮內主星 | 所屬大限 | 小限四化');
   lines.push('-----|-------|---------|---------|---------|--------|--------');
 
   for (const minorLimit of minorLimitList) {
@@ -682,7 +681,7 @@ export function renderZiweiXiaoXianList(
           if (mutagen.ke) parts.push(`化科-${mutagen.ke}`);
           if (mutagen.ji) parts.push(`化忌-${mutagen.ji}`);
           if (parts.length > 0) {
-            const label = `大限四化（${decade.palaceName}限 ${decade.startAge}-${decade.endAge}歲）`;
+            const label = `大限四化（${decadeName(decade.palaceName)} ${decade.startAge}-${decade.endAge}歲）`;
             lines.push(`${label}：${parts.join(' ')}`);
           }
         }
@@ -705,41 +704,37 @@ export function renderZiweiXiaoXianList(
  */
 export function renderZiweiLiuNianList(
   yearlyList: YearlyInfo[],
-  options: ZiweiListOptions & {
-    startYear: number;
-    endYear: number;
-    currentDecade?: { palaceName: string; startAge: number; endAge: number };
-    decades?: DecadeInfo[];
+  options: ZiweiListOptions & ZiweiYearOptions & {
     mingGongHeavenlyStem?: string;
     mingGongEarthlyBranch?: string;
   }
 ): string {
+  const header = renderZiweiBaseHeader(options);
+  return [...header, renderZiweiYearSection(yearlyList, options)].join('\n');
+}
+
+type ZiweiYearOptions = Pick<ZiweiListOptions, 'palaces' | 'mutagenInfo'> & {
+  startYear: number;
+  endYear: number;
+  currentDecade?: { palaceName: string; startAge: number; endAge: number };
+  decades?: DecadeInfo[];
+  includeDecades?: boolean;
+  includeMutagen?: boolean;
+};
+
+/** 基礎盤可附同一張流年表，不重複命主資料與本命四化。 */
+export function renderZiweiYearSection(yearlyList: YearlyInfo[], options: ZiweiYearOptions): string {
+  const { includeDecades = true, includeMutagen = true } = options;
   const lines: string[] = [];
-
-  lines.push(...renderZiweiBaseHeader({
-    name: options.name,
-    birthYear: options.birthYear,
-    birthMonth: options.birthMonth,
-    birthDay: options.birthDay,
-    birthHour: options.birthHour,
-    birthMinute: options.birthMinute,
-    gender: options.gender,
-    mingGong: options.mingGong,
-    mingGongStars: options.mingGongStars,
-    mingGongHeavenlyStem: options.mingGongHeavenlyStem,
-    mingGongEarthlyBranch: options.mingGongEarthlyBranch,
-    shenGong: options.shenGong,
-    shenGongStars: options.shenGongStars,
-    palaces: options.palaces,
-    mutagenInfo: options.mutagenInfo,
-  }));
-
   lines.push('=== 流年資訊 ===');
   lines.push(`查詢範圍：${options.startYear}-${options.endYear}年`);
   lines.push('');
 
-  lines.push('公曆年 | 干支年 | 虛歲 | 流年宮位 | 宮內主星 | 所屬大限 | 流年四化');
-  lines.push('-------|-------|------|---------|---------|--------|--------');
+  const columns = ['農曆年', '干支年', '虛歲', '流年宮位', '宮內主星'];
+  if (includeDecades) columns.push('所屬大限');
+  if (includeMutagen) columns.push('流年四化');
+  lines.push(columns.join(' | '));
+  lines.push('-------|-------|------|---------|---------' + (includeDecades ? '|--------' : '') + (includeMutagen ? '|--------' : ''));
 
   for (const yearly of yearlyList) {
     const year = `${yearly.year}年`;
@@ -764,11 +759,11 @@ export function renderZiweiLiuNianList(
         decadeLabel = `${matchedDecade.palaceName}（${matchedDecade.startAge}-${matchedDecade.endAge}歲）`;
       }
     } else if (options.currentDecade?.palaceName) {
-      decadeLabel = `${options.currentDecade.palaceName}限`;
+      decadeLabel = `${decadeName(options.currentDecade.palaceName)}`;
     }
 
     let yearlyMutagenStr = '-';
-    if (yearly.heavenlyStem) {
+    if (includeMutagen && yearly.heavenlyStem) {
       const mutagen = MutagenCore.getMutagen(yearly.heavenlyStem);
       if (mutagen) {
         const parts: string[] = [];
@@ -780,16 +775,19 @@ export function renderZiweiLiuNianList(
       }
     }
 
-    lines.push(`${year} | ${ganzhi} | ${age.padEnd(5, ' ')} | ${palaceName.padEnd(6, ' ')} | ${stars.padEnd(15, ' ')} | ${decadeLabel} | ${yearlyMutagenStr}`);
+    const cells = [year, ganzhi, age.padEnd(5, ' '), palaceName.padEnd(6, ' '), stars.padEnd(15, ' ')];
+    if (includeDecades) cells.push(decadeLabel);
+    if (includeMutagen) cells.push(yearlyMutagenStr);
+    lines.push(cells.join(' | ').trimEnd());
   }
 
   lines.push('');
-  if (options.mutagenInfo) {
+  if (includeMutagen && options.mutagenInfo) {
     const natalLine = formatMutagenLine('本命四化', options.mutagenInfo.natal);
     if (natalLine) lines.push(natalLine);
   }
 
-  if (options.decades && options.decades.length > 0) {
+  if (includeDecades && includeMutagen && options.decades && options.decades.length > 0) {
     const involvedDecades = new Map<number, DecadeInfo>();
     for (const yearly of yearlyList) {
       const matchedDecade = options.decades.find(
@@ -811,7 +809,7 @@ export function renderZiweiLiuNianList(
           if (mutagen.ke) parts.push(`化科-${mutagen.ke}`);
           if (mutagen.ji) parts.push(`化忌-${mutagen.ji}`);
           if (parts.length > 0) {
-            const label = `大限四化（${decade.palaceName}限 ${decade.startAge}-${decade.endAge}歲）`;
+            const label = `大限四化（${decadeName(decade.palaceName)} ${decade.startAge}-${decade.endAge}歲）`;
             lines.push(`${label}：${parts.join(' ')}`);
           }
         }
@@ -830,7 +828,6 @@ export function renderZiweiLiuYueList(
   monthlyList: MonthlyInfo[],
   options: ZiweiListOptions & {
     lunarYear: number;
-    gregorianYear: number;
     yearlyPalace?: string;
     leapMonth?: number;
     mingGongHeavenlyStem?: string;
@@ -842,10 +839,9 @@ export function renderZiweiLiuYueList(
 ): string {
   const lines: string[] = [];
 
-  const ganzhiYear = getGanzhi(options.gregorianYear);
+  const ganzhiYear = getGanzhi(options.lunarYear);
 
   lines.push(...renderZiweiBaseHeader({
-    name: options.name,
     birthYear: options.birthYear,
     birthMonth: options.birthMonth,
     birthDay: options.birthDay,
@@ -864,7 +860,7 @@ export function renderZiweiLiuYueList(
 
   if (options.currentDecade) {
     lines.push('=== 大限資訊 ===');
-    lines.push(`當前大限：${options.currentDecade.palaceName}限（${options.currentDecade.startAge}-${options.currentDecade.endAge}歲）`);
+    lines.push(`當前大限：${decadeName(options.currentDecade.palaceName)}（${options.currentDecade.startAge}-${options.currentDecade.endAge}歲）`);
     lines.push('');
   }
 
@@ -877,7 +873,7 @@ export function renderZiweiLiuYueList(
   if (options.currentYearly) {
     lines.push('=== 流年資訊 ===');
     lines.push(`當前流年：${options.currentYearly.heavenlyStem}${options.currentYearly.earthlyBranch}年 ${options.currentYearly.palaceName}（${options.currentYearly.age}歲）`);
-    lines.push(`農曆年：${ganzhiYear}年（公曆${options.gregorianYear}年）`);
+    lines.push(`農曆年：${ganzhiYear}年（${options.lunarYear}年）`);
     if (options.yearlyPalace) {
       lines.push(`流年宮位：${options.yearlyPalace}`);
     }
@@ -991,7 +987,6 @@ export function renderZiweiLiuRiList(
   const leapPrefix = options.isLeapMonth ? '閏' : '';
 
   lines.push(...renderZiweiBaseHeader({
-    name: options.name,
     birthYear: options.birthYear,
     birthMonth: options.birthMonth,
     birthDay: options.birthDay,
@@ -1010,7 +1005,7 @@ export function renderZiweiLiuRiList(
 
   if (options.currentDecade) {
     lines.push('=== 大限資訊 ===');
-    lines.push(`當前大限：${options.currentDecade.palaceName}限（${options.currentDecade.startAge}-${options.currentDecade.endAge}歲）`);
+    lines.push(`當前大限：${decadeName(options.currentDecade.palaceName)}（${options.currentDecade.startAge}-${options.currentDecade.endAge}歲）`);
     lines.push('');
   }
 

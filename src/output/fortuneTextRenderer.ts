@@ -205,9 +205,10 @@ export function renderZiweiText(
     timeContext?: ZiweiTimeContext;
     mutagen?: CompleteMutagenInfo; // 可選：覆蓋使用UI計算的四化（包含流月/流日/流時）
   },
-  options: FortuneTextOptions = { detail: 'standard', includePersonal: false, includeLocation: false }
+  options: FortuneTextOptions & { includeDecades?: boolean; includeMutagen?: boolean } = { detail: 'standard' }
 ): string {
   const { ziwei, subjectName, gender, birthDate, timeContext, mutagen } = params;
+  const decade = options.includeDecades === false ? undefined : timeContext?.decade;
   const genderText = gender === 'male' ? '男' : gender === 'female' ? '女' : '未知';
   // 入参为北京墙钟载体（Date.UTC 构造），一律 getUTC* 读取
   const fmt = (d?: Date) => {
@@ -280,10 +281,10 @@ export function renderZiweiText(
   if (ziweiBasic.body) furniture.push(`身主：${ziweiBasic.body}`);
   if (furniture.length) lines.push(furniture.join('　'));
 
-  if (timeContext?.decade && (timeContext.decade.palaceName || (timeContext.decade.startAge && timeContext.decade.endAge))) {
-    const ageStr = (timeContext.decade.startAge && timeContext.decade.endAge)
-      ? `（${timeContext.decade.startAge}-${timeContext.decade.endAge}岁）` : '';
-    lines.push(`分析目標大限命宮宮位：${timeContext.decade.palaceName || '未知'}${ageStr}`);
+  if (decade && (decade.palaceName || (decade.startAge && decade.endAge))) {
+    const ageStr = (decade.startAge && decade.endAge)
+      ? `（${decade.startAge}-${decade.endAge}岁）` : '';
+    lines.push(`分析目標大限命宮宮位：${decade.palaceName || '未知'}${ageStr}`);
   }
   if (timeContext?.yearly && (timeContext.yearly.year || timeContext.yearly.stem || timeContext.yearly.branch)) {
     const y = timeContext.yearly.year ? `（${timeContext.yearly.year}年）` : '';
@@ -309,7 +310,7 @@ export function renderZiweiText(
       // 準備相對映射工具（對齊AI日曆邏輯：以PALACE_NAMES旋轉）
       const monthlyMingIndex = timeContext?.monthly?.palaceIndex;
       const dailyMingIndex = timeContext?.daily?.palaceIndex;
-      const decadeMingIndex = timeContext?.decade?.palaceIndex ?? timeContext?.decade?.index;
+      const decadeMingIndex = decade?.palaceIndex ?? decade?.index;
       const yearlyMingIndex = timeContext?.yearly?.palaceIndex;
 
       const normalizeForText = (base: string): string => {
@@ -374,7 +375,7 @@ export function renderZiweiText(
           yearlyName,
           monthlyName,
           dailyName,
-          age
+          options.includeDecades === false ? '' : age
         ].filter(Boolean).join(' ');
         lines.push(`${parts}${bodyMark}：${starsJoined}`.trim());
       }
@@ -382,11 +383,11 @@ export function renderZiweiText(
 
     // 四化
     // 只有在明確指定對應時間範圍時才顯示對應的四化
-    // 本命四化始終顯示；大限/流年/流月/流日四化僅在有對應 timeContext 時顯示
+    // 關閉四化時，連本命四化也不顯示。
     try {
       // 優先使用外部覆蓋的mutagen（包含月/日/時），否則使用ziwei內置
       const m = (mutagen as any) || ((ziwei as any).mutagenInfo as any);
-      if (m) {
+      if (m && options.includeMutagen !== false) {
         const fmtLine = (label: string, info?: any) => {
           if (!info) return '';
           const parts: string[] = [];
@@ -398,11 +399,10 @@ export function renderZiweiText(
         };
 
         const lines4: string[] = [];
-        // 本命四化始終顯示
         const l1 = fmtLine('本命四化', m.natal);
         if (l1) lines4.push(l1);
         // 只有在有大限 timeContext 時才顯示大限四化
-        if (timeContext?.decade) {
+        if (decade) {
           const l2 = fmtLine('大限四化', m.decadal);
           if (l2) lines4.push(l2);
         }

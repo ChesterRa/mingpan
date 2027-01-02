@@ -16,7 +16,7 @@ import {
 import { IztroAdapter } from '../../../core/ziwei/IztroAdapter';
 import { MutagenCore } from '../../../core/ziwei/MutagenCore';
 import { calculateNominalAge } from '../../../utils/ageCalculator';
-import { nowBeijingParts } from '../../../utils/wallTime';
+import { YearlyCalculator } from './YearlyCalculator';
 import { errorName } from '../../../shared/logger';
 
 export class DecadeCalculator {
@@ -28,7 +28,7 @@ export class DecadeCalculator {
     basicInfo: BasicInfo,
     fourPillars: FourPillars,
     gender: 'male' | 'female',
-    birthYear: number
+    lunarBirthYear: number
   ): DecadeInfo[] {
     
     // 找到命宫索引 - 支持多语言
@@ -144,10 +144,8 @@ export class DecadeCalculator {
   /**
    * 计算当前年龄（虚岁）
    */
-  static getCurrentAge(birthYear: number, targetYear?: number): number {
-    // 使用目标年份或当前年份计算虚岁
-    const actualTargetYear = targetYear || nowBeijingParts().year;
-    return actualTargetYear - birthYear + 1;  // 虚岁 = 目标年份 - 出生年份 + 1
+  static getCurrentAge(lunarBirthYear: number, targetYear?: number): number {
+    return calculateNominalAge(lunarBirthYear, targetYear ?? YearlyCalculator.currentLunarYear());
   }
   
   /**
@@ -156,11 +154,11 @@ export class DecadeCalculator {
   static getEnhancedDecadeInfo(
     decades: DecadeInfo[],
     adapter: IztroAdapter,
-    birthYear: number
+    lunarBirthYear: number
   ): DecadeInfo[] {
     return decades.map(decade => {
       // 计算该大限对应的年份 (虚岁转实际年份)
-      const targetYear = birthYear + decade.startAge - 1;
+      const targetYear = lunarBirthYear + decade.startAge - 1;
       const dateStr = `${targetYear}-6-1`; // 使用年中日期避免边界问题
       
       try {

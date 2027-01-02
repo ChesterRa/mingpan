@@ -10,7 +10,6 @@
 
 import { IztroAdapter } from '../../../core/ziwei/IztroAdapter';
 import { Palace, EARTHLY_BRANCHES, HEAVENLY_STEMS } from '../types';
-import { calculateNominalAge } from '../../../utils/ageCalculator';
 import { errorName } from '../../../shared/logger';
 
 export interface MinorLimitInfo {
@@ -33,10 +32,11 @@ export class MinorLimitCalculator {
 
   static calculate(
     adapter: IztroAdapter,
-    birthYear: number,
+    lunarBirthYear: number,
     targetYear: number
   ): MinorLimitInfo | null {
     try {
+      if (targetYear < lunarBirthYear) return null;
       const dateStr = `${targetYear}-06-15`;
       const horoscope = adapter.getHoroscope(dateStr);
       
@@ -63,15 +63,15 @@ export class MinorLimitCalculator {
 
   static calculateRange(
     adapter: IztroAdapter,
-    birthYear: number,
+    lunarBirthYear: number,
     startAge: number,
     endAge: number
   ): MinorLimitInfo[] {
     const results: MinorLimitInfo[] = [];
     
     for (let age = startAge; age <= endAge; age++) {
-      const targetYear = birthYear + age - 1;
-      const info = this.calculate(adapter, birthYear, targetYear);
+      const targetYear = lunarBirthYear + age - 1;
+      const info = this.calculate(adapter, lunarBirthYear, targetYear);
       if (info) {
         results.push(info);
       }
@@ -82,14 +82,14 @@ export class MinorLimitCalculator {
 
   static calculateByYearRange(
     adapter: IztroAdapter,
-    birthYear: number,
+    lunarBirthYear: number,
     startYear: number,
     endYear: number
   ): MinorLimitInfo[] {
     const results: MinorLimitInfo[] = [];
     
     for (let year = startYear; year <= endYear; year++) {
-      const info = this.calculate(adapter, birthYear, year);
+      const info = this.calculate(adapter, lunarBirthYear, year);
       if (info) {
         results.push(info);
       }
@@ -100,10 +100,10 @@ export class MinorLimitCalculator {
 
   static calculateAll(
     adapter: IztroAdapter,
-    birthYear: number,
+    lunarBirthYear: number,
     maxAge: number = 96
   ): MinorLimitInfo[] {
-    return this.calculateRange(adapter, birthYear, 1, maxAge);
+    return this.calculateRange(adapter, lunarBirthYear, 1, maxAge);
   }
 
   static getStartBranch(yearBranch: string): string {
