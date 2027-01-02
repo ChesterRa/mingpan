@@ -7,7 +7,7 @@ import {
 } from '../types';
 import { HEAVENLY_STEMS, EARTHLY_BRANCHES, FIVE_ELEMENTS } from '../../../core/constants/bazi';
 import { LuckCycleCalculator } from './LuckCycleCalculator';
-import { PreciseSolarTermCalculator } from '../../../core/calendar/solarTerms';
+import { jieMonthBoundary } from './jieMonthBoundary';
 
 // Extract simple arrays for easier usage
 const STEMS = HEAVENLY_STEMS.map(s => s.name) as Stem[];
@@ -24,22 +24,6 @@ const BRANCH_ELEMENTS: Record<Branch, FiveElement> = EARTHLY_BRANCHES.reduce((ac
   acc[branch.name as Branch] = branch.element as FiveElement;
   return acc;
 }, {} as Record<Branch, FiveElement>);
-
-// Solar term months - each month starts from a specific solar term (節)
-const MONTH_STARTING_SOLAR_TERMS = [
-  '立春', // 寅月
-  '惊蛰', // 卯月
-  '清明', // 辰月
-  '立夏', // 巳月
-  '芒种', // 午月
-  '小暑', // 未月
-  '立秋', // 申月
-  '白露', // 酉月
-  '寒露', // 戌月
-  '立冬', // 亥月
-  '大雪', // 子月
-  '小寒'  // 丑月
-];
 
 /**
  * Calculator for Liu Yue (流月) - Monthly Fortune Cycles
@@ -65,10 +49,6 @@ export class LiuYueCalculator {
   ): LiuYueInfo[] {
     const months: LiuYueInfo[] = [];
     
-    // Get all solar terms for the year
-    const yearSolarTerms = PreciseSolarTermCalculator.calculateYearSolarTerms(currentYear);
-    const nextYearSolarTerms = PreciseSolarTermCalculator.calculateYearSolarTerms(currentYear + 1);
-    
     // Calculate the stem for the first month (寅月)
     const firstMonthStem = this.calculateFirstMonthStem(yearStem);
     
@@ -77,13 +57,8 @@ export class LiuYueCalculator {
       const monthStemIndex = (STEMS.indexOf(firstMonthStem) + i) % 10;
       const monthStem = STEMS[monthStemIndex] as Stem;
       
-      // Calculate month dates based on solar terms
-      const { startDate, endDate, solarTermInfo } = this.getMonthDates(
-        currentYear, 
-        i, 
-        yearSolarTerms, 
-        nextYearSolarTerms
-      );
+      // Month boundaries: the exact term instants from the raw solar term table
+      const { start, end } = jieMonthBoundary(currentYear, i + 1);
       
       // Analyze month fortune
       const analysis = this.analyzeMonth(
@@ -99,8 +74,8 @@ export class LiuYueCalculator {
         month: i + 1,
         stem: monthStem,
         branch: monthBranch,
-        startDate,
-        endDate,
+        startDate: start.date,
+        endDate: new Date(end.date.getTime() - 1),
         fortune: analysis.fortune,
         rating: analysis.rating,
         mainInfluences: analysis.mainInfluences,
@@ -109,7 +84,8 @@ export class LiuYueCalculator {
         recommendations: analysis.recommendations,
         healthFocus: analysis.healthFocus,
         luckyDays: this.calculateLuckyDays(monthStem, monthBranch, dayMasterElement),
-        solarTerm: solarTermInfo // Store solar term info for display
+        solarTerm: start,
+        nextSolarTerm: end
       });
     }
     
@@ -135,97 +111,6 @@ export class LiuYueCalculator {
     };
     return rules[yearStemIndex] as Stem;
   }
-
-  /**
-   * Get solar calendar dates for a Chinese month based on solar terms
-   */
-  private getMonthDates(
-    year: number, 
-    monthIndex: number,
-    yearSolarTerms: Array<{name: string; date: Date}>,
-    nextYearSolarTerms: Array<{name: string; date: Date}>
-  ): { 
-    startDate: Date; 
-    endDate: Date; 
-    solarTermInfo?: { name: string; date: Date } 
-  } {
-    // Each Chinese month starts from a specific solar term (節)
-    const startingSolarTerm = MONTH_STARTING_SOLAR_TERMS[monthIndex];
-    const nextSolarTerm = MONTH_STARTING_SOLAR_TERMS[(monthIndex + 1) % 12];
-    
-    // Find the starting solar term
-    // 注意：八字年从立春开始到次年立春前结束
-    // 丑月（monthIndex=11）的开始节气"小寒"在公历次年1月初，需要从下一年节气表查找
-    let startDate: Date | null = null;
-    let solarTermInfo: { name: string; date: Date } | undefined;
-    
-    if (monthIndex === 11) {
-      // 丑月（小寒~立春）开始于公历次年1月
-      for (const term of nextYearSolarTerms) {
-        if (term.name === startingSolarTerm) {
-          startDate = term.date;
-          solarTermInfo = term;
-          break;
-        }
-      }
-    } else {
-      for (const term of yearSolarTerms) {
-        if (term.name === startingSolarTerm) {
-          startDate = term.date;
-          solarTermInfo = term;
-          break;
-        }
-      }
-      
-      // If not found in current year (e.g., 立春 might be in previous year)
-      if (!startDate && monthIndex === 0) {
-        const prevYearTerms = PreciseSolarTermCalculator.calculateYearSolarTerms(year - 1);
-        for (const term of prevYearTerms) {
-          if (term.name === startingSolarTerm) {
-            startDate = term.date;
-            solarTermInfo = term;
-            break;
-          }
-        }
-      }
-    }
-    
-    // Find the ending solar term
-    let endDate: Date | null = null;
-    
-    // First check current year
-    for (const term of yearSolarTerms) {
-      if (term.name === nextSolarTerm) {
-        // End date should be the moment before the next solar term starts
-        endDate = new Date(term.date.getTime() - 1);
-        break;
-      }
-    }
-    
-    // If not found, or if endDate is before startDate (cross-year case like 子月 or 丑月),
-    // check next year
-    // 例如：子月从大雪(12/7)到小寒(次年1/5)，当年1月的小寒比大雪早，需要用次年的小寒
-    if (!endDate || (startDate && endDate.getTime() <= startDate.getTime())) {
-      for (const term of nextYearSolarTerms) {
-        if (term.name === nextSolarTerm) {
-          // End date should be the moment before the next solar term starts
-          endDate = new Date(term.date.getTime() - 1);
-          break;
-        }
-      }
-    }
-    
-    // Fallback to approximate dates if solar terms not found
-    if (!startDate) {
-      startDate = new Date(Date.UTC(year, monthIndex + 1, 1));
-    }
-    if (!endDate) {
-      endDate = new Date(Date.UTC(year, monthIndex + 2, 0));
-    }
-    
-    return { startDate, endDate, solarTermInfo };
-  }
-
 
   /**
    * Analyze month fortune

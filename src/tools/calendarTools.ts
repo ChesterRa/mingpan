@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { Lunar, Solar } from 'lunar-javascript';
 import { READ_ONLY_TOOL, textResult } from './schemas';
 import { validateSolarDate } from '../utils/timeNormalization';
+import { exactJieQiOfYear } from '../core/calendar/exactJieQi';
 
 // 年、月、日保留曆書按整日標記的值。交節當天，三者未必同時是出生三柱。
 function renderCalendarDate(lunar: Lunar, solarFirst: boolean): string {
@@ -67,32 +68,7 @@ export function registerCalendarTools(server: McpServer): void {
     lines.push('| 節氣 | 精確時刻 |');
     lines.push('|:----:|:---------|');
 
-    // 用冬至所在公历年组织（中国传统节气年从立春起，但 lunar 以公历年组织）
-    // JieQi 表以参考日期为轴前后各跨半年；合并年中与年末两个参考点
-    // 以确保冬至（12 月下旬）不遗漏
-    // JieQi 表的值直接是 Solar 对象；以年中（6月）为主、年末（12月）补冬至
-    // 注意不能用 spread 合并——年末表的其它节气是次年的值，会覆盖主表
-    const terms: Array<{ name: string; solar: any }> = [];
-    const seen = new Set<string>();
-    for (const ref of [Lunar.fromYmdHms(args.year, 6, 1, 12, 0, 0), Lunar.fromYmdHms(args.year, 12, 15, 12, 0, 0)]) {
-      for (const [name, solar] of Object.entries(ref.getJieQiTable())) {
-        const s = solar as any;
-        if (!seen.has(name) && s && typeof s.getYear === 'function'
-            && /^[\u4e00-\u9fa5]+$/.test(name) && s.getYear() === args.year) {
-          terms.push({ name, solar: s });
-          seen.add(name);
-        }
-      }
-    }
-    // 按时间排序
-    terms.sort((a, b) => {
-      const sa = a.solar, sb = b.solar;
-      return sa.getYear() - sb.getYear()
-        || sa.getMonth() - sb.getMonth()
-        || sa.getDay() - sb.getDay()
-        || sa.getHour() - sb.getHour()
-        || sa.getMinute() - sb.getMinute();
-    });
+    const terms = exactJieQiOfYear(args.year);
 
     for (const t of terms) {
       const s = t.solar;

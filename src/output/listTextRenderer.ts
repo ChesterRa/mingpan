@@ -35,6 +35,16 @@ function formatDate(date: Date): string {
 }
 
 /**
+ * 時刻（時:分:秒）。節氣時刻以 UTC 欄位保存北京時間，讀 UTC 欄位即為 UTC+8 的鐘點
+ */
+function formatClock(date: Date): string {
+  const hour = date.getUTCHours().toString().padStart(2, '0');
+  const minute = date.getUTCMinutes().toString().padStart(2, '0');
+  const second = date.getUTCSeconds().toString().padStart(2, '0');
+  return `${hour}:${minute}:${second}`;
+}
+
+/**
  * 格式化日期時間（包含時分）
  */
 function formatDateTime(date: Date): string {
@@ -60,24 +70,6 @@ function getGanzhi(year: number): string {
 
   return STEMS[stemIndex] + BRANCHES[branchIndex];
 }
-
-/**
- * 節氣起止資訊
- */
-const SOLAR_TERM_MONTHS: { [key: number]: { term: string; nextTerm: string } } = {
-  1: { term: '立春', nextTerm: '惊蛰' },
-  2: { term: '惊蛰', nextTerm: '清明' },
-  3: { term: '清明', nextTerm: '立夏' },
-  4: { term: '立夏', nextTerm: '芒种' },
-  5: { term: '芒种', nextTerm: '小暑' },
-  6: { term: '小暑', nextTerm: '立秋' },
-  7: { term: '立秋', nextTerm: '白露' },
-  8: { term: '白露', nextTerm: '寒露' },
-  9: { term: '寒露', nextTerm: '立冬' },
-  10: { term: '立冬', nextTerm: '大雪' },
-  11: { term: '大雪', nextTerm: '小寒' },
-  12: { term: '小寒', nextTerm: '立春' }
-};
 
 // ==================== 統一頭部渲染函數 ====================
 
@@ -346,17 +338,16 @@ export function renderBaziLiuYueList(
   lines.push('=== 流月列表 ===');
   lines.push('');
 
-  lines.push('序號 | 干支月 | 節氣起止 | 公曆日期範圍');
+  lines.push('序號 | 干支月 | 節氣起止 | 公曆起止（UTC+8，含起點、不含終點）');
   lines.push('-----|-------|---------|-------------');
 
   for (const liuYue of liuYueList) {
     const index = liuYue.month.toString().padStart(3, ' ');
     const ganzhi = `${liuYue.stem}${liuYue.branch}月`;
 
-    const solarTermInfo = SOLAR_TERM_MONTHS[liuYue.month] || { term: '-', nextTerm: '-' };
-    const solarTermRange = `${normalizeJieQiName(solarTermInfo.term)}-${normalizeJieQiName(solarTermInfo.nextTerm)}`;
-
-    const dateRange = `${formatDate(liuYue.startDate)} ~ ${formatDate(liuYue.endDate)}`;
+    const { solarTerm, nextSolarTerm } = liuYue;
+    const solarTermRange = `${normalizeJieQiName(solarTerm.name)}-${normalizeJieQiName(nextSolarTerm.name)}`;
+    const dateRange = `${formatDate(solarTerm.date)} ${formatClock(solarTerm.date)} ~ ${formatDate(nextSolarTerm.date)} ${formatClock(nextSolarTerm.date)}`;
 
     lines.push(`${index}  | ${ganzhi.padEnd(5, ' ')} | ${solarTermRange.padEnd(8, ' ')} | ${dateRange}`);
   }
@@ -419,12 +410,19 @@ export function renderBaziLiuRiList(
   for (const liuRi of liuRiList) {
     const dateStr = formatDate(liuRi.date);
     const ganzhi = `${liuRi.stem}${liuRi.branch}日`;
+    const { from, until } = liuRi.coverage ?? {};
+    const part = from
+      ? `（${formatClock(from.date)} ${normalizeJieQiName(from.name)}起屬本月）`
+      : until
+        ? `（${formatClock(until.date)} ${normalizeJieQiName(until.name)}前屬本月）`
+        : '';
 
-    lines.push(`${dateStr} | ${ganzhi}`);
+    lines.push(`${dateStr} | ${ganzhi}${part}`);
   }
 
   lines.push('');
-  lines.push(`共${liuRiList.length}日`);
+  lines.push(`共 ${liuRiList.length} 個曆日。標出交節時刻的日期只計部分時段。`);
+  lines.push('注：時刻為北京時間（UTC+8）。日干支按曆日，00:00 換日；出生盤從 23:00 起換日柱，見 bazi_basic。');
 
   return lines.join('\n');
 }

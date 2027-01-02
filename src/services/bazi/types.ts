@@ -280,6 +280,12 @@ export interface FortunePrediction {
 }
 
 // Liu Yue (Monthly) Types
+/** 交節時刻：date 以 UTC 欄位保存北京時間的鐘點；name 為 lunar-javascript 節氣名 */
+export interface JieInstant {
+  name: string;
+  date: Date;
+}
+
 export interface LiuYueInfo {
   month: number;
   stem: Stem;
@@ -294,10 +300,10 @@ export interface LiuYueInfo {
   recommendations: string[];
   healthFocus: string[];
   luckyDays: number[];
-  solarTerm?: {
-    name: string;
-    date: Date;
-  };
+  /** 本月起點的節與交節時刻（屬本月） */
+  solarTerm: JieInstant;
+  /** 本月結束的節與交節時刻（下一月的起點，不屬本月） */
+  nextSolarTerm: JieInstant;
 }
 
 export interface LiuYue {
@@ -347,6 +353,11 @@ export interface ElementShift {
 export interface LiuRiInfo {
   date: Date;
   day: number;
+  /** 交節日只有部分時段屬本月：from 為本月起點（交節時刻），until 為本月終點（下一交節時刻，不含） */
+  coverage?: {
+    from?: JieInstant;
+    until?: JieInstant;
+  };
   stem: Stem;
   branch: Branch;
   fortune: string;

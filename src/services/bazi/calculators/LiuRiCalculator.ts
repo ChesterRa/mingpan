@@ -3,11 +3,12 @@ import {
   Branch, 
   FiveElement,
   LiuRiInfo,
-  ChineseDate
+  ChineseDate,
+  JieInstant
 } from '../types';
 import { HEAVENLY_STEMS, EARTHLY_BRANCHES, FIVE_ELEMENTS } from '../../../core/constants/bazi';
 import { LuckCycleCalculator } from './LuckCycleCalculator';
-import { PreciseSolarTermCalculator } from '../../../core/calendar/solarTerms';
+import { jieMonthBoundary } from './jieMonthBoundary';
 import { Solar } from 'lunar-javascript';
 
 // Extract simple arrays for easier usage
@@ -38,6 +39,31 @@ export class LiuRiCalculator {
   }
 
   /**
+   * Civil days that overlap the month [start, end). Solar term instants keep Beijing (UTC+8) wall-clock
+   * fields in UTC, so days are counted with UTC arithmetic and never depend on the host time zone.
+   * A term day belongs to both months; each side records the part it covers. A term at exactly 00:00
+   * starts the new month with a whole day, and the old month ends the day before.
+   */
+  static civilDays(
+    start: JieInstant,
+    end: JieInstant
+  ): Array<{ date: Date; coverage?: NonNullable<LiuRiInfo['coverage']> }> {
+    const DAY_MS = 86_400_000;
+    const days: Array<{ date: Date; coverage?: NonNullable<LiuRiInfo['coverage']> }> = [];
+    for (
+      let dayStart = Date.UTC(start.date.getUTCFullYear(), start.date.getUTCMonth(), start.date.getUTCDate());
+      dayStart < end.date.getTime();
+      dayStart += DAY_MS
+    ) {
+      const coverage: NonNullable<LiuRiInfo['coverage']> = {};
+      if (start.date.getTime() > dayStart) coverage.from = start;
+      if (end.date.getTime() < dayStart + DAY_MS) coverage.until = end;
+      days.push(coverage.from || coverage.until ? { date: new Date(dayStart), coverage } : { date: new Date(dayStart) });
+    }
+    return days;
+  }
+
+  /**
    * Calculate all Liu Ri for a specific month (based on solar terms)
    */
   calculateLiuRi(
@@ -48,125 +74,17 @@ export class LiuRiCalculator {
     dayMasterElement: FiveElement,
     yongShen: FiveElement[],
     year: number,
-    month: number // This is the Gregorian month (1-12)
+    month: number // 節氣月序數（1 = 寅月，12 = 丑月），year 為干支年對應的公曆年
   ): LiuRiInfo[] {
     const days: LiuRiInfo[] = [];
     
-    // Map of month branches to solar term names
-    const BRANCH_TO_SOLAR_TERM: Record<Branch, string> = {
-      '寅': '立春',
-      '卯': '惊蛰',
-      '辰': '清明',
-      '巳': '立夏',
-      '午': '芒种',
-      '未': '小暑',
-      '申': '立秋',
-      '酉': '白露',
-      '戌': '寒露',
-      '亥': '立冬',
-      '子': '大雪',
-      '丑': '小寒'
-    };
+    // Month boundaries: the exact term instants from the raw solar term table
+    const { start, end } = jieMonthBoundary(year, month);
     
-    // Map of branches to next solar term
-    const BRANCH_TO_NEXT_TERM: Record<Branch, string> = {
-      '寅': '惊蛰',
-      '卯': '清明',
-      '辰': '立夏',
-      '巳': '芒种',
-      '午': '小暑',
-      '未': '立秋',
-      '申': '白露',
-      '酉': '寒露',
-      '戌': '立冬',
-      '亥': '大雪',
-      '子': '小寒',
-      '丑': '立春'
-    };
-    
-    // Get the solar term boundaries based on the month branch
-    const startSolarTerm = BRANCH_TO_SOLAR_TERM[monthBranch];
-    const nextSolarTerm = BRANCH_TO_NEXT_TERM[monthBranch];
-    
-    // Calculate solar terms for this year and next year
-    const yearSolarTerms = PreciseSolarTermCalculator.calculateYearSolarTerms(year);
-    const nextYearSolarTerms = PreciseSolarTermCalculator.calculateYearSolarTerms(year + 1);
-    
-    // Find the start date of this month
-    // 注意：八字年从立春开始到次年立春前结束
-    // 子月（大雪）在公历12月，仍属于当年
-    // 丑月（小寒）在公历1月5日左右，属于公历下一年，需要从下一年节气表查找
-    let startDate: Date | null = null;
-    
-    // 丑月（monthBranch === '丑'）的开始节气"小寒"在公历次年1月初
-    // 需要从下一年节气表查找
-    if (monthBranch === '丑') {
-      for (const term of nextYearSolarTerms) {
-        if (term.name === startSolarTerm) {
-          startDate = term.date;
-          break;
-        }
-      }
-    } else {
-      // 其他月份先从当年查找
-      for (const term of yearSolarTerms) {
-        if (term.name === startSolarTerm) {
-          startDate = term.date;
-          break;
-        }
-      }
-      
-      // 如果是寅月（立春），可能在前一年
-      if (!startDate && monthBranch === '寅') {
-        const prevYearTerms = PreciseSolarTermCalculator.calculateYearSolarTerms(year - 1);
-        for (const term of prevYearTerms) {
-          if (term.name === startSolarTerm) {
-            startDate = term.date;
-            break;
-          }
-        }
-      }
-    }
-    
-    // Find the end date of this month
-    let endDate: Date | null = null;
-    
-    // First check current year
-    for (const term of yearSolarTerms) {
-      if (term.name === nextSolarTerm) {
-        endDate = term.date;
-        break;
-      }
-    }
-    
-    // If end date is before start date (cross-year case like 子月 or 丑月),
-    // or if not found, check next year
-    // 例如：子月从大雪(12/7)到小寒(次年1/5)，当年1月的小寒比大雪早，需要用次年的小寒
-    if (!endDate || (startDate && endDate.getTime() <= startDate.getTime())) {
-      for (const term of nextYearSolarTerms) {
-        if (term.name === nextSolarTerm) {
-          endDate = term.date;
-          break;
-        }
-      }
-    }
-    
-    // Fallback if solar terms not found
-    if (!startDate || !endDate) {
-      console.warn('Solar term boundaries not found, falling back to gregorian month');
-      startDate = new Date(year, month - 1, 1);
-      endDate = new Date(year, month, 0);
-    }
-    
-    // Calculate all days within this solar term month
-    const currentDate = new Date(startDate);
-    // Normalize end date to start of day to ensure we don't include the day the next solar term starts
-    const endDateStartOfDay = new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), endDate.getUTCDate()));
-    
-    while (currentDate.getTime() < endDateStartOfDay.getTime()) {
-      const iterDate = new Date(currentDate);
+    // Every civil day that overlaps this solar-term month, including both term days
+    for (const { date: iterDate, coverage } of LiuRiCalculator.civilDays(start, end)) {
       // Calculate day stem and branch for each day individually
-      const { dayStem: currentDayStem, dayBranch: currentDayBranch } = this.calculateDayStemBranch(currentDate);
+      const { dayStem: currentDayStem, dayBranch: currentDayBranch } = this.calculateDayStemBranch(iterDate);
       
       // Analyze day fortune
       const analysis = this.analyzeDay(
@@ -190,7 +108,8 @@ export class LiuRiCalculator {
       
       days.push({
         date: iterDate,
-        day: iterDate.getDate(), // Use the actual day of month
+        day: iterDate.getUTCDate(),
+        ...(coverage ? { coverage } : {}),
         stem: currentDayStem,
         branch: currentDayBranch,
         fortune: analysis.fortune,
@@ -207,9 +126,6 @@ export class LiuRiCalculator {
         opportunities: analysis.opportunities,
         warnings: analysis.warnings
       });
-      
-      // Move to next day
-      currentDate.setDate(currentDate.getDate() + 1);
     }
     
     return days;

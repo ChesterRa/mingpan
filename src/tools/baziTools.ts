@@ -297,7 +297,7 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 返回指定年份的12個月運勢：
 - 干支月
 - 節氣起止
-- 公曆日期範圍
+- 公曆起止時刻（北京時間 UTC+8，精確到秒；含起點、不含終點，非零點交節當天按時刻分屬兩月）
 
 用於規劃年度活動時機。`,
     inputSchema: {
@@ -391,8 +391,8 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 
 返回指定月份內的每日運勢（含上下文）：
 - 當前大運、流年、流月資訊
-- 公曆日期
-- 干支日
+- 公曆日期（首尾交節日標出屬本月的時段；非零點交節時，交節日兩月都會列出）
+- 干支日（按北京時間的曆日，00:00 換日）
 
 用於精細的日期選擇。`,
     inputSchema: {
@@ -464,9 +464,9 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
       monthNum
     );
 
-    // Get the first and last date from the calculated list
-    const startDate = liuRiList.length > 0 ? liuRiList[0].date : new Date();
-    const endDate = liuRiList.length > 0 ? liuRiList[liuRiList.length - 1].date : new Date();
+    // 節氣月至少跨一個曆日（jieMonthBoundary 保證終點晚於起點），首尾兩行即表頭日期
+    const startDate = liuRiList[0].date;
+    const endDate = liuRiList[liuRiList.length - 1].date;
 
     const options = {
       birthYear: normalized.year,
