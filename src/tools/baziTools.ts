@@ -31,6 +31,7 @@ import {
   baseBirthInfoFields,
   genderField,
   hourField,
+  yearField,
   normalizeBirthInfo,
   textResult,
   chartTimeBasisNote,
@@ -38,14 +39,12 @@ import {
   parseGanzhiYear,
   parseGanzhiMonth,
   getYearStemBranch,
-  getMonthStemBranch,
 } from './schemas';
 
 const countField = z.number().int().min(1).max(12).optional().default(10).describe('Number of periods to display (default 10)');
-const ganzhiYearField = z.union([
-  z.string().describe("GanZhi year like '乙巳'"),
-  z.number().int().min(1900).max(2100).describe('Gregorian year like 2025'),
-]);
+const ganzhiYearField = z.union([yearField, z.string()]).describe(
+  '公曆年 1900–2100（如 2027），不能早於換算後的公曆出生年。也接受干支年（如丁未）；對應多個年份時不排表，回報各候選年份與虛歲。'
+);
 
 export interface BaziToolOptions {
   enableCaching?: boolean;
@@ -237,11 +236,14 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 用於分析多年運勢趨勢。`,
     inputSchema: {
       ...baseBirthInfoFields,
-      startYear: z.number().int().min(1900).max(2100).describe('Start year for the range'),
-      endYear: z.number().int().min(1900).max(2100).describe('End year for the range'),
+      startYear: yearField.describe('起始公曆年，不早於換算後的公曆出生年'),
+      endYear: yearField.describe('結束公曆年，不早於起始年'),
     },
   }, async (args) => textResult('bazi_liunian', async () => {
     const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
+
+    if (args.startYear > args.endYear) throw new Error('startYear 不能晚於 endYear');
+    if (args.startYear < normalized.year) throw new Error('startYear 不能早於換算後的公曆出生年');
 
     const result = await baziService.calculate({
       year: normalized.year, month: normalized.month, day: normalized.day,
@@ -300,11 +302,11 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 用於規劃年度活動時機。`,
     inputSchema: {
       ...baseBirthInfoFields,
-      ganzhiYear: ganzhiYearField.describe("The year to query (either GanZhi string like '乙巳' or Gregorian year like 2025)"),
+      ganzhiYear: ganzhiYearField,
     },
   }, async (args) => textResult('bazi_liuyue', async () => {
     const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
-    const { year: gregorianYear, ganzhi: ganzhiYear } = parseGanzhiYear(args.ganzhiYear);
+    const { year: gregorianYear, ganzhi: ganzhiYear } = parseGanzhiYear(args.ganzhiYear, normalized.year);
 
     const result = await baziService.calculate({
       year: normalized.year, month: normalized.month, day: normalized.day,
@@ -395,16 +397,15 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
 用於精細的日期選擇。`,
     inputSchema: {
       ...baseBirthInfoFields,
-      ganzhiYear: ganzhiYearField.describe("The year of the month (GanZhi string or Gregorian year)"),
-      ganzhiMonth: z.union([
-        z.string().describe("GanZhi month like '丙寅' (month 1 = 寅月)"),
-        z.number().int().min(1).max(12).describe('Month number (1=寅月, 2=卯月, ..., 12=丑月)'),
-      ]).describe('The month to query (either GanZhi string or month number 1-12)'),
+      ganzhiYear: ganzhiYearField,
+      ganzhiMonth: z.union([z.number().int().min(1).max(12), z.string()]).describe(
+        '節氣月序數 1–12（寅月為 1，丑月為 12）或與該年相符的干支月，如 2027 年的壬寅月'
+      ),
     },
   }, async (args) => textResult('bazi_liuri', async () => {
     const { normalized, sourceTimezone, beijingDst } = normalizeBirthInfo(args);
-    const { year: gregorianYear, ganzhi: ganzhiYear } = parseGanzhiYear(args.ganzhiYear);
-    const monthNum = parseGanzhiMonth(args.ganzhiMonth);
+    const { year: gregorianYear, ganzhi: ganzhiYear } = parseGanzhiYear(args.ganzhiYear, normalized.year);
+    const { month: monthNum, stem: monthStem, branch: monthBranch } = parseGanzhiMonth(args.ganzhiMonth, gregorianYear);
 
     const result = await baziService.calculate({
       year: normalized.year, month: normalized.month, day: normalized.day,
@@ -416,7 +417,6 @@ export function registerBaziTools(server: McpServer, options: BaziToolOptions = 
     }
 
     const { stem: yearStem, branch: yearBranch } = getYearStemBranch(gregorianYear);
-    const { stem: monthStem, branch: monthBranch } = getMonthStemBranch(gregorianYear, monthNum);
 
     const daYunList = DaYunCalculator.calculate(
       result.chart, result.birthInfo, normalized.gender,

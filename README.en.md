@@ -41,6 +41,8 @@ LLMs are unreliable at the computational half of Chinese divination: deriving ga
 | Qi Men Dun Jia | `qimen_basic`, `qimen_yongshen` | Rotating & flying styles, four pan types, chaibu/maoshan; yong-shen analysis with deterministic facts only |
 | Calendar primitives | `jieqi_query`, `calendar_convert` | 24 solar terms to the second (AI's most-hallucinated value) · Solar↔lunar conversion with leap months |
 
+BaZi annual, monthly and daily queries accept years from 1900 to 2100, starting no earlier than the normalized Gregorian birth year. For monthly and daily queries, use a four-digit year such as `ganzhiYear: 2027`. A stem-branch year repeats every 60 years. If `"丁未"` matches multiple years, the tool returns an error listing the possible years and nominal ages. For daily queries, `ganzhiMonth` is a solar-term month number (1 = 寅, 12 = 丑) or a matching stem-branch pair. For the first month of 2027, use `1` or `"壬寅"`.
+
 `ziwei_basic` returns the natal chart by default. Add `targetYear: 2027` for the same annual table as `ziwei_liunian` for that year (1900–2100, no earlier than the lunar birth year on the chart). Set `includeDecades: false` to hide decade ages, the decade column and decade transformations, or `includeMutagen: false` to hide all transformations. With `detail: "simple"`, the natal summary can still be followed by the annual table.
 
 Zi Wei counts the lunar birth year as age one and adds a year at each Lunar New Year. The chart uses the next day from 23:00 Beijing time. The birth date shown is still the Beijing civil date. For example, January 20, 1990 falls in lunar year 1989, so the nominal age in lunar year 1994 is six.

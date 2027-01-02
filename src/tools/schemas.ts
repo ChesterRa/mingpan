@@ -41,7 +41,9 @@ export const READ_ONLY_TOOL: ToolAnnotations = {
 // 共享字段 Schema
 // ============================================
 
-export const yearField = z.number().int().min(1900).max(2100).describe('公曆年 1900-2100');
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2100;
+export const yearField = z.number().int().min(MIN_YEAR).max(MAX_YEAR).describe('公曆年 1900-2100');
 export const monthField = z.number().int().min(1).max(12).describe('月 1-12');
 export const dayField = z.number().int().min(1).max(31).describe('日 1-31');
 export const hourField = z.number().int().min(0).max(23).describe('時 0-23');
@@ -169,6 +171,7 @@ function beijingDstFor(normalized: NormalizedBirthDateTime, timezone?: string): 
 
 import { Logger } from '../shared/logger';
 import { nowBeijingParts } from '../utils/wallTime';
+import { calculateNominalAge } from '../utils/ageCalculator';
 
 const logger = new Logger('mingpan');
 
@@ -276,31 +279,52 @@ export function getYearStemBranch(year: number): { stem: string; branch: string 
   };
 }
 
-/** 解析干支年輸入（"乙巳" 或公曆年數字） */
-export function parseGanzhiYear(input: string | number): { year: number; ganzhi: string } {
-  if (typeof input === 'number') {
-    const { stem, branch } = getYearStemBranch(input);
-    return { year: input, ganzhi: stem + branch };
-  }
-  const currentYear = nowBeijingParts().year;
-  for (let y = currentYear - 60; y <= currentYear + 60; y++) {
-    const { stem, branch } = getYearStemBranch(y);
-    if (stem + branch === input) {
-      return { year: y, ganzhi: input };
+/** 干支每六十年重複。時間只用於標註候選，不參與選年。 */
+export function parseGanzhiYear(input: string | number, birthYear: number): { year: number; ganzhi: string } {
+  const value = typeof input === 'string' ? input.trim().replace(/年$/, '') : input;
+  if (typeof value === 'number' || /^\d{4}$/.test(value)) {
+    const year = Number(value);
+    if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
+      throw new Error('ganzhiYear 超出公曆年範圍（1900–2100）');
     }
+    if (year < birthYear) throw new Error('ganzhiYear 不能早於換算後的公曆出生年');
+    const { stem, branch } = getYearStemBranch(year);
+    return { year, ganzhi: stem + branch };
   }
-  const { stem, branch } = getYearStemBranch(currentYear);
-  return { year: currentYear, ganzhi: stem + branch };
+
+  const matches: number[] = [];
+  for (let year = MIN_YEAR; year <= MAX_YEAR; year++) {
+    const { stem, branch } = getYearStemBranch(year);
+    if (stem + branch === value) matches.push(year);
+  }
+  if (!matches.length) throw new Error('ganzhiYear 須為四位公曆年或有效的干支年，如 2027 或丁未');
+  const candidates = matches.filter(year => year >= birthYear);
+  if (!candidates.length) throw new Error('出生年起至 2100 年間沒有這個干支年');
+  if (candidates.length > 1) {
+    const current = nowBeijingParts().year;
+    const choices = candidates.map(year => {
+      const label = year === current ? '，公曆今年' : year === current + 1 ? '，公曆明年' : '';
+      return `${year}（虛歲 ${calculateNominalAge(birthYear, year)}${label}）`;
+    });
+    throw new Error(`${value}年對應多個年份：${choices.join('、')}。請以四位公曆年指定 ganzhiYear。今年與明年按北京時間（UTC+8）標示。`);
+  }
+  return { year: candidates[0], ganzhi: value };
 }
 
-/** 解析干支月輸入（"丙寅" 或月序數字 1-12，1=寅月） */
-export function parseGanzhiMonth(input: string | number): number {
-  if (typeof input === 'number') {
-    return input;
+/** 序數從寅月起算；干支月須同時符合查詢年的月干與月支。 */
+export function parseGanzhiMonth(input: string | number, year: number) {
+  const value = typeof input === 'string' ? input.trim() : input;
+  const numeric = typeof value === 'number' || /^\d{1,2}$/.test(value);
+  const label = numeric ? '' : value.replace(/月$/, '');
+  const month = numeric ? Number(value) : MONTH_BRANCHES.findIndex(branch => branch === label[1]) + 1;
+  if (!Number.isInteger(month) || month < 1 || month > 12 || (!numeric && label.length !== 2)) {
+    throw new Error('ganzhiMonth 須為節氣月序數 1–12（1 為寅月）或完整的干支月');
   }
-  const branch = input.substring(1, 2);
-  const idx = MONTH_BRANCHES.indexOf(branch as (typeof MONTH_BRANCHES)[number]);
-  return idx >= 0 ? idx + 1 : 1;
+  const { stem, branch } = getMonthStemBranch(year, month);
+  if (!numeric && label !== stem + branch) {
+    throw new Error(`ganzhiMonth 與年份不符：${year} 年的${branch}月是${stem}${branch}月（第 ${month} 月）`);
+  }
+  return { month, stem, branch };
 }
 
 /** 五虎遁年起月：由公曆年與月序（1=寅月）推月干支 */
