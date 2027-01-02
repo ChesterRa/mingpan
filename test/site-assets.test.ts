@@ -89,6 +89,59 @@ describe('Mingpan 产品站静态资产', () => {
     expect(script).not.toMatch(/fetch\(|XMLHttpRequest|localStorage|sessionStorage/);
   });
 
+  it('四語試問的複製文字與展示一致，核對值和立春分段來自實際工具', async () => {
+    const server = createMingpanServer();
+    const client = new Client({ name: 'site-prompts-test', version: '0.0.1' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError).toBeFalsy();
+      return (result.content as { text: string }[])[0].text;
+    };
+    try {
+      const taipei = await call('bazi_basic', {
+        year: 1990, month: 5, day: 15, hour: 10, gender: 'male', timezone: 'Asia/Taipei',
+      });
+      const pillars = [...taipei.matchAll(/[年月日時]柱：(..)（/gu)].map(match => match[1]);
+      expect(pillars).toEqual(['庚午', '辛巳', '庚辰', '辛巳']);
+      const date = { year: 2017, month: 2, day: 3 };
+      const lunar = await call('calendar_convert', { ...date, direction: 'solar2lunar' });
+      expect(lunar).toContain('正月初七');
+      expect(lunar).toContain('雞');
+      const chart = await call('bazi_basic', date);
+      const rows = [...chart.matchAll(/^- ([\d:]+).*?年柱 (..)\s+月柱 (..)\s+日柱 (..)/gmu)]
+        .map(match => match.slice(1));
+      expect(rows).toHaveLength(3);
+      const spring = await call('jieqi_query', { year: 2027 });
+      const time = spring.match(/立春\s*\|\s*([\d :-]+)/u)?.[1].trim();
+      expect(time).toBeTruthy();
+      const qi = await call('qimen_basic', { year: 2024, month: 6, day: 21, hour: 10 });
+      expect(qi).toMatch(/陰遁3局.*值符.*天蓬.*值使.*休門/su);
+      for (const page of pages) {
+        const html = (await readFile(path.join(root, page.file), 'utf8')).split('id="prompts"')[1].split('</section>')[0];
+        const prompts = [...html.matchAll(/class="prompt-text">([^<]+)</g)].map(m => m[1]);
+        const copyValues = [...html.matchAll(/data-copy-text="([^"]+)"/g)].map(m => m[1]);
+        expect(new Set(prompts).size).toBe(4);
+        expect(copyValues).toEqual(prompts);
+        const boundary = prompts.find(prompt => prompt.includes('2017'));
+        expect(boundary).toMatch(/生肖|zodiac animal/u);
+        expect(boundary).toContain('calendar_convert');
+        expect(boundary).toContain('bazi_basic');
+        expect(html).toMatch(new RegExp(pillars.join('[、・, ]+'), 'u'));
+        expect(html).toContain(time);
+        expect(html).toMatch(/(?:陰|阴)遁[三3]局.*天蓬.*休[門门]/u);
+        const table = [...html.matchAll(/<tbody>(.*?)<\/tbody>/gs)][0][1];
+        const cells = [...table.matchAll(/<t[dh][^>]*>([^<]+)</g)].map(m => m[1]);
+        expect(cells).toEqual(rows.flat());
+      }
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it('公开示例来自同一真实工具出口，不是手写占位结果', async () => {
     expect(example.fictional).toBe(true);
     const server = createMingpanServer();

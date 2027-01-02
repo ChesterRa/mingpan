@@ -25,7 +25,8 @@
     "primaryCta": "Copy MCP endpoint",
     "secondaryCta": "See a real tool call",
     "note": "Official remote endpoint · No account or API key",
-    "emphasis": "in real calculation."
+    "emphasis": "in real calculation.",
+    "tryCta": "Try a question"
   },
   "endpoint": {
     "label": "Official service endpoint",
@@ -162,16 +163,46 @@
     "officialDocs": "Official connection guide",
     "troubles": "If the connection fails",
     "troubleBody": "Include /mcp in the URL. The client needs remote HTTP support, not just stdio. Retry later after temporary errors or rate limiting. Copying is not a connection test.",
-    "successCheck": "The tool list should include bazi_basic and ziwei_basic. With the fictional input below, expect these four pillars: 庚午 · 辛巳 · 庚辰 · 辛巳."
+    "successCheck": "Check that bazi_basic and ziwei_basic appear in the tool list."
   },
   "examples": {
-    "eyebrow": "Try it after connecting",
-    "title": "Try these after connecting",
+    "eyebrow": "After setup",
+    "title": "Try a question and check the answer",
+    "intro": "These examples use fictional data. Copy any question into a new chat with Mingpan connected.",
+    "copy": "Copy question",
+    "copied": "Question copied. Paste it into a chat with Mingpan connected.",
+    "check": "Check",
     "items": [
-      "Use Mingpan bazi_basic for a fictional male born 1990-05-15 at 10:00, timezone Asia/Taipei. Return the four pillars first, without interpreting them.",
-      "Find the exact time of LiChun in 2027 and explain whether it changes the year pillar for this birth chart.",
-      "Cast a Qi Men Dun Jia hourly chart for June 21, 2024 at 10:00. List the computed facts before interpreting them."
-    ]
+      {
+        "title": "Four Pillars",
+        "prompt": "Use Mingpan to calculate the Four Pillars for a fictional man born in Taipei on May 15, 1990 at 10:00 (Asia/Taipei). List just the pillars.",
+        "expected": "Year, month, day and hour in order: 庚午, 辛巳, 庚辰, 辛巳."
+      },
+      {
+        "title": "Solar terms",
+        "prompt": "Use Mingpan to find the exact start of Lichun (Start of Spring) in 2027, to the second in Beijing standard time (UTC+8).",
+        "expected": "2027-02-04 09:46:18 (UTC+8)."
+      },
+      {
+        "title": "Qi Men Dun Jia",
+        "prompt": "Use Mingpan to cast a rotating hourly Qi Men chart for June 21, 2024 at 10:00 Beijing standard time using the Chaibu method. Show the formation number, chief star and chief gate.",
+        "expected": "Yin 3 (陰遁3局), Tianpeng (天蓬) and the Rest Gate (休門)."
+      }
+    ],
+    "boundary": {
+      "tag": "Birth time unknown",
+      "title": "February 3, 2017: Monkey or Rooster?",
+      "prompt": "Use Mingpan for February 3, 2017 (UTC+8). Look up the lunar zodiac animal with calendar_convert. Then use bazi_basic without a birth time to list the year, month and day pillars for each time interval. Why does the year pillar change?",
+      "answer": "It’s the seventh day of the lunar Year of the Rooster. In BaZi, the year changes at Lichun. That evening, the year pillar goes from 丙申 (Monkey) to 丁酉 (Rooster).",
+      "caption": "Beijing standard time (UTC+8)",
+      "columns": [
+        "From",
+        "Year",
+        "Month",
+        "Day"
+      ],
+      "note": "Mingpan changes the day pillar at 23:00. The year and month pillars change at 23:34:04, when spring begins. Read each row as a set."
+    }
   },
   "relationship": {
     "title": "Rather start with your own reading?",

@@ -86,10 +86,56 @@ function renderStats(items) {
     .join("");
 }
 
-function renderExamples(items) {
-  return items
-    .map((item) => `<li><span aria-hidden="true">→</span><span>${escapeHtml(item)}</span></li>`)
-    .join("");
+// Fixed example, checked against bazi_basic in the site contract test.
+const LICHUN_ROWS = [
+  ["00:00", "丙申", "辛丑", "辛酉"],
+  ["23:00", "丙申", "辛丑", "壬戌"],
+  ["23:34:04", "丁酉", "壬寅", "壬戌"],
+];
+
+function renderExamples(examples) {
+  const { boundary } = examples;
+  const copyButton = (item) => `
+    <button class="prompt-copy" type="button"
+      data-copy-text="${escapeHtml(item.prompt)}" data-copied-label="${escapeHtml(examples.copied)}"
+      aria-label="${escapeHtml(examples.copy)} · ${escapeHtml(item.title)}">
+      ${COPY_ICON}${escapeHtml(examples.copy)}
+    </button>`;
+  return `
+    <section class="section section--tinted" id="prompts">
+      <div class="shell section-heading">
+        <p class="eyebrow">${escapeHtml(examples.eyebrow)}</p>
+        <h2>${escapeHtml(examples.title)}</h2>
+        <p>${escapeHtml(examples.intro)}</p>
+      </div>
+      <div class="shell prompt-panel">
+        <ol>${examples.items.map((item) => `
+          <li>
+            <div class="prompt-head">
+              <h3>${escapeHtml(item.title)}</h3>
+              ${copyButton(item)}
+            </div>
+            <p class="prompt-text">${escapeHtml(item.prompt)}</p>
+            <p class="prompt-check"><strong>${escapeHtml(examples.check)}</strong> ${escapeHtml(item.expected)}</p>
+          </li>`).join("")}
+        </ol>
+        <article class="boundary-case" id="lichun">
+          <p class="eyebrow">${escapeHtml(boundary.tag)}</p>
+          <h3>${escapeHtml(boundary.title)}</h3>
+          <p class="prompt-text">${escapeHtml(boundary.prompt)}</p>
+          ${copyButton(boundary)}
+          <p>${escapeHtml(boundary.answer)}</p>
+          <table>
+            <caption>${escapeHtml(boundary.caption)}</caption>
+            <thead><tr>${boundary.columns.map(label => `<th scope="col">${escapeHtml(label)}</th>`).join("")}</tr></thead>
+            <tbody>${LICHUN_ROWS.map(([time, ...pillars]) => `
+              <tr><th scope="row">${time}</th>${pillars.map(pillar => `<td lang="zh-TW">${pillar}</td>`).join("")}</tr>`).join("")}
+            </tbody>
+          </table>
+          <p class="boundary-note">${escapeHtml(boundary.note)}</p>
+        </article>
+      </div>
+    </section>`;
 }
 
 function renderEvidence(evidence) {
@@ -255,6 +301,9 @@ function renderPage(content) {
               <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
               <span>${escapeHtml(content.hero.primaryCta)}</span>
             </button>
+          </div>
+          <div class="hero-links">
+            <a class="text-link" href="#prompts">${escapeHtml(content.hero.tryCta)}<span aria-hidden="true"> ↓</span></a>
             <a class="text-link" href="#evidence">${escapeHtml(content.hero.secondaryCta)}<span aria-hidden="true"> ↓</span></a>
           </div>
           <p class="hero-note">${escapeHtml(content.hero.note)}</p>
@@ -308,15 +357,7 @@ function renderPage(content) {
 
     ${renderConnect(content.connect, content.hero.primaryCta, content.examples.title)}
 
-    <section class="section section--tinted" id="prompts">
-      <div class="shell prompt-panel">
-        <div>
-          <p class="eyebrow">${escapeHtml(content.examples.eyebrow)}</p>
-          <h3>${escapeHtml(content.examples.title)}</h3>
-        </div>
-        <ul>${renderExamples(content.examples.items)}</ul>
-      </div>
-    </section>
+    ${renderExamples(content.examples)}
 
     <section class="relationship">
       <div class="shell relationship-inner">

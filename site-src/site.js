@@ -27,7 +27,7 @@ for (const button of document.querySelectorAll("[data-copy-endpoint]")) {
   button.addEventListener("click", copyEndpoint);
 }
 
-// 複製的內容只來自建置期寫死的 data-copy-text（指令或設定片段），不讀取任何使用者輸入。
+// 複製的內容只來自建置期寫死的 data-copy-text（指令、設定片段或範例問題），不讀取任何使用者輸入。
 for (const button of document.querySelectorAll("[data-copy-text]")) {
   button.addEventListener("click", async () => {
     const text = button.dataset.copyText;
