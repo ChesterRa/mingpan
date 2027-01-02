@@ -41,6 +41,8 @@ LLMs are unreliable at the computational half of Chinese divination: deriving ga
 | Qi Men Dun Jia | `qimen_basic`, `qimen_yongshen` | Rotating & flying styles, four pan types, chaibu/maoshan; yong-shen analysis with deterministic facts only |
 | Calendar primitives | `jieqi_query`, `calendar_convert` | 24 solar terms to the second (AI's most-hallucinated value) · Solar↔lunar conversion with leap months |
 
+`calendar_convert` labels whole dates in UTC+8. The zodiac animal changes at Lunar New Year. The stem-branch year and month change at midnight on the date of Lichun and the respective monthly solar term (jie). For birth charts, `bazi_basic` uses the exact transition time and changes the day pillar at 23:00. Omit `hour` to see possible pillar combinations by time interval.
+
 ## Example output (`bazi_basic`)
 
 The chart text is Chinese by design (terms are canonical). Structure: birth data → four pillars with na yin → void → life palace & conception pillar → stem ten gods → hidden-stem ten gods → 12 growth stages.

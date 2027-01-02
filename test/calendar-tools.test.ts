@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/client';
+import { Solar } from 'lunar-javascript';
 import { createMingpanServer } from '../src/server';
 
 describe('历法原语工具', () => {
@@ -56,6 +57,63 @@ describe('历法原语工具', () => {
   });
 
   describe('calendar_convert', () => {
+    async function convert(args: Record<string, unknown>) {
+      const result = await client.callTool({ name: 'calendar_convert', arguments: args });
+      expect(result.isError).toBeFalsy();
+      return (result.content as { text: string }[])[0].text;
+    }
+
+    it('立春晚於 23:00：雙向互轉保留曆日值，標明生肖與出生三柱的不同依據', async () => {
+      const forward = await convert({ direction: 'solar2lunar', year: 2017, month: 2, day: 3 });
+      const reverse = await convert({ direction: 'lunar2solar', year: 2017, month: 1, day: 7 });
+      expect(forward.split('\n').slice(4)).toEqual(reverse.split('\n').slice(4));
+      for (const text of [forward, reverse]) {
+        expect(text).toContain('**公曆**：2017 年 2 月 3 日');
+        expect(text).toContain('**農曆**：二〇一七年 正月初七日');
+        expect(text).toContain('**干支**：丁酉年 壬寅月 辛酉日');
+        expect(text).toContain('**生肖**：雞');
+        expect(text).toContain('正月初一換年');
+        expect(text).toContain('23:34:04（UTC+8）是立春');
+        expect(text).toContain('年柱和月柱');
+        expect(text).toContain('不能直接當作出生三柱');
+        expect(text).toContain('23:00 換日柱');
+      }
+    });
+
+    it('立春後、農曆新年前的生肖仍屬上一個農曆年', async () => {
+      const text = await convert({ direction: 'solar2lunar', year: 2026, month: 2, day: 10 });
+      expect(text).toContain('**干支**：丙午年 庚寅月 乙卯日');
+      expect(text).toContain('**生肖**：蛇');
+      expect(text).toContain('00:00');
+      expect(text).not.toContain('到此刻');
+    });
+
+    it('1940–2030 年 23 點後的 48 個交節日，兩個方向都列出交節時刻', async () => {
+      // 用年中節氣表選日期，與轉換工具從公農曆輸入各自取出的當日節交叉比對。
+      let checked = 0;
+      for (let year = 1940; year <= 2030; year++) {
+        const table = Solar.fromYmd(year, 6, 1).getLunar().getJieQiTable();
+        for (const name of '小寒 立春 惊蛰 清明 立夏 芒种 小暑 立秋 白露 寒露 立冬 大雪'.split(' ')) {
+          const solar: Solar = table[name];
+          if (solar.getHour() !== 23) continue;
+          const lunar = solar.getLunar();
+          const clock = solar.toYmdHms().slice(-8);
+          const term = name.replace('惊蛰', '驚蟄').replace('芒种', '芒種');
+          const forward = await convert({ direction: 'solar2lunar', year, month: solar.getMonth(), day: solar.getDay() });
+          const reverse = await convert({
+            direction: 'lunar2solar', year: lunar.getYear(), month: Math.abs(lunar.getMonth()),
+            day: lunar.getDay(), isLeapMonth: lunar.getMonth() < 0,
+          });
+          for (const text of [forward, reverse]) {
+            expect(text).toContain(`${clock}（UTC+8）是${term}`);
+            expect(text).toContain(name === '立春' ? '到此刻才換年柱和月柱' : '到此刻才換月柱');
+          }
+          checked++;
+        }
+      }
+      expect(checked).toBe(48);
+    });
+
     it('公历→农历：2025-06-21 → 五月廿六', async () => {
       const res = await client.callTool({
         name: 'calendar_convert',
@@ -65,6 +123,7 @@ describe('历法原语工具', () => {
       const text = (res.content as { type: string; text: string }[])[0].text;
       expect(text).toContain('五月');
       expect(text).toContain('廿六');
+      expect(text).not.toContain('到此刻'); // 夏至是中氣，月柱不換
       expect(text).toContain('乙巳'); // 2025 = 乙巳年
     });
 

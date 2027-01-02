@@ -73,6 +73,7 @@ declare module 'lunar-javascript' {
     getPrevJieQi(): JieQi | null;
     getNextJieQi(): JieQi | null;
     getCurrentJieQi(): JieQi | null;
+    getCurrentJie(): JieQi | null;
     getYearNaYin(): string;
     getMonthNaYin(): string;
     getDayNaYin(): string;

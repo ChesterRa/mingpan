@@ -14,7 +14,32 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { Lunar, Solar } from 'lunar-javascript';
 import { READ_ONLY_TOOL, textResult } from './schemas';
-import { BEIJING_TZ, validateSolarDate } from '../utils/timeNormalization';
+import { validateSolarDate } from '../utils/timeNormalization';
+
+// 年、月、日保留曆書按整日標記的值。交節當天，三者未必同時是出生三柱。
+function renderCalendarDate(lunar: Lunar, solarFirst: boolean): string {
+  const solar = lunar.getSolar();
+  const solarLine = `**公曆**：${solar.getYear()} 年 ${solar.getMonth()} 月 ${solar.getDay()} 日`;
+  const lunarLine = `**農曆**：${lunar.getYearInChinese()}年 ${formatChartLabel(lunar.getMonthInChinese())}月${lunar.getDayInChinese()}日`;
+  const lines = [
+    solarFirst ? '## 公曆 → 農曆' : '## 農曆 → 公曆',
+    '',
+    ...(solarFirst ? [solarLine, lunarLine] : [lunarLine, solarLine]),
+    '',
+    '以下按曆日標註（UTC+8）。干支在立春當天換年、十二節當天換月，年、月、日都從 00:00 起算。生肖在農曆正月初一換年。',
+    `**干支**：${lunar.getYearInGanZhiByLiChun()}年 ${lunar.getMonthInGanZhi()}月 ${lunar.getDayInGanZhi()}日`,
+    `**生肖**：${formatChartLabel(lunar.getYearShengXiao())}`,
+  ];
+  // 只標十二節，不把夏至等中氣當作月柱分界。
+  const jie = lunar.getCurrentJie();
+  if (jie) {
+    const clock = jie.getSolar().toYmdHms().split(' ')[1];
+    const change = jie.getName() === '立春' ? '年柱和月柱' : '月柱';
+    lines.push('', `當天 ${clock}（UTC+8）是${normalizeJieQiName(jie.getName())}，八字到此刻才換${change}。`);
+  }
+  lines.push('', '上述干支不能直接當作出生三柱。bazi_basic 按交節時刻排年月柱，23:00 換日柱；時辰不詳時可列出各時段的三柱組合。');
+  return lines.join('\n') + '\n';
+}
 
 export function registerCalendarTools(server: McpServer): void {
   // ============= 节气精确时刻查询 =============
@@ -85,12 +110,13 @@ export function registerCalendarTools(server: McpServer): void {
     annotations: READ_ONLY_TOOL,
     description: `農曆與公曆日期互轉（含閏月處理、干支年月日、生肖）。
 
-農曆閏月分配無簡單規律（哪年閏幾月由天文計算決定），AI 經常猜錯。
-本工具返回權威曆表數據。
+哪一年閏哪個月由天文計算決定，沒有簡單的固定規律。
+干支是整天的曆日標註，不能直接當作出生三柱。生肖按農曆正月初一換年。交節日另列交節時刻（UTC+8）。
+出生八字由 bazi_basic 按交節時刻和 23:00 換日的規則排盤，時辰不詳時也可列出各時段的三柱組合。
 
-支持兩個方向：
-- solar → lunar：輸入公曆日期，返回農曆日期（含是否閏月）
-- lunar → solar：輸入農曆日期（isLeapMonth 標記閏月），返回公曆日期`,
+支援兩個方向：
+- solar2lunar：輸入公曆日期，返回農曆日期（含是否閏月）
+- lunar2solar：輸入農曆日期（isLeapMonth 標記閏月），返回公曆日期`,
     inputSchema: {
       direction: z.enum(['solar2lunar', 'lunar2solar']).describe('轉換方向'),
       year: z.number().int().min(1900).max(2100).describe('年份'),
@@ -99,33 +125,11 @@ export function registerCalendarTools(server: McpServer): void {
       isLeapMonth: z.boolean().optional().describe('農曆輸入時是否為閏月（lunar2solar 方向）'),
     },
   }, async (args) => textResult('calendar_convert', () => {
-    const lines: string[] = [];
-
     if (args.direction === 'solar2lunar') {
       validateSolarDate(args.year, args.month, args.day);
-      const solar = Solar.fromYmd(args.year, args.month, args.day);
-      const lunar = solar.getLunar();
-      const isLeap = lunar.getMonth() < 0;
-      lines.push(`## 公曆 → 農曆`);
-      lines.push('');
-      lines.push(`**公曆**：${args.year} 年 ${args.month} 月 ${args.day} 日`);
-      lines.push(`**農曆**：${lunar.getYearInChinese()}年 ${formatChartLabel(lunar.getMonthInChinese())}月${lunar.getDayInChinese()}日`); // getMonthInChinese 闰月自带「闰」前缀
-      lines.push('');
-      lines.push(`**干支**：${lunar.getYearInGanZhiByLiChun()}年 ${lunar.getMonthInGanZhi()}月 ${lunar.getDayInGanZhi()}日`);
-      lines.push(`**生肖**：${formatChartLabel(lunar.getYearShengXiao())}`);
-    } else {
-      const monthArg = args.isLeapMonth ? -args.month : args.month;
-      const lunar = Lunar.fromYmd(args.year, monthArg, args.day);
-      const solar = lunar.getSolar();
-      lines.push(`## 農曆 → 公曆`);
-      lines.push('');
-      lines.push(`**農曆**：${lunar.getYearInChinese()}年 ${formatChartLabel(lunar.getMonthInChinese())}月${lunar.getDayInChinese()}日`);
-      lines.push(`**公曆**：${solar.getYear()} 年 ${solar.getMonth()} 月 ${solar.getDay()} 日`);
-      lines.push('');
-      lines.push(`**干支**：${lunar.getYearInGanZhiByLiChun()}年 ${lunar.getMonthInGanZhi()}月 ${lunar.getDayInGanZhi()}日`);
-      lines.push(`**生肖**：${formatChartLabel(lunar.getYearShengXiao())}`);
+      return renderCalendarDate(Solar.fromYmd(args.year, args.month, args.day).getLunar(), true);
     }
-    lines.push('');
-    return lines.join('\n');
+    const month = args.isLeapMonth ? -args.month : args.month;
+    return renderCalendarDate(Lunar.fromYmd(args.year, month, args.day), false);
   }));
 }

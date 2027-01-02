@@ -52,7 +52,11 @@ const calls = compareTimezones ? [
   },
   { name: "ziwei_liuri", args: { ...birth, lunarYear: 2025, lunarMonth: 1 } },
   { name: "jieqi_query", args: { year: 2025 } },
-  { name: "calendar_convert", args: { direction: "solar2lunar", year: 2025, month: 11, day: 3 } },
+  {
+    name: "calendar_convert",
+    args: { direction: "solar2lunar", year: 2017, month: 2, day: 3 },
+    expected: /丁酉年 壬寅月 辛酉日.*23:34:04（UTC\+8）.*立春.*bazi_basic/su,
+  },
   {
     name: "calendar_convert",
     args: { direction: "lunar2solar", year: 2025, month: 6, day: 15, isLeapMonth: true },
@@ -81,6 +85,8 @@ async function collect(timezone) {
     const { tools } = await client.listTools();
     const names = new Set(tools.map(({ name }) => name));
     assert.equal(tools.length, 18, "Expected all 18 tools");
+    const calendar = tools.find(({ name }) => name === "calendar_convert");
+    assert.match(calendar?.description ?? "", /閏哪個月.*天文計算.*曆日標註.*出生三柱.*bazi_basic/su);
     if (compareTimezones) {
       assert.deepEqual(new Set(calls.map(({ name }) => name)), names, "Time zone fixtures must cover every tool");
     }
