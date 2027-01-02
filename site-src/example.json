@@ -1,7 +1,7 @@
 {
   "endpoint": "https://mingpan.bzwai.com/mcp",
   "protocol": "modern",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "toolCount": 18,
   "fictional": true,
   "input": {

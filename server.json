@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://mingpan.bzwai.com",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "mingpan",
-      "version": "0.1.17",
+      "version": "0.1.18",
       "transport": {
         "type": "stdio"
       }

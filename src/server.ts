@@ -13,7 +13,7 @@ import { registerQimenTools } from "./tools/qimenTools";
 import { registerCalendarTools } from "./tools/calendarTools";
 
 export const SERVER_NAME = "mingpan";
-export const SERVER_VERSION = "0.1.17";
+export const SERVER_VERSION = "0.1.18";
 
 /**
  * 單次 tools/call 參數中陣列元素與物件成員的總數上限。
