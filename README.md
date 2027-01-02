@@ -2,7 +2,7 @@
 
 **简体中文（主文档）** | [English](README.en.md) | [日本語](README.ja.md)
 
-[![Version](https://img.shields.io/badge/version-0.1.16-blue.svg)](https://github.com/ChesterRa/mingpan)
+[![Version](https://img.shields.io/badge/version-0.1.17-blue.svg)](https://github.com/ChesterRa/mingpan)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
 
 **命盘（Mingpan）** 是一个开源的中华传统术数 MCP 计算引擎，为 AI 应用提供命理排盘与占卜起卦能力。BaziWei 同时维护可直接使用的官方远程服务。
@@ -287,6 +287,7 @@ npm run dev  # 监听变化
 
 | 版本 | 说明 |
 | ---- | ---- |
+| [0.1.17](docs/release-notes-0.1.17.md) | 紫微基础盘支持指定流年和隐藏大限、四化，虚岁和运限按命盘农历年计算。八字和紫微工具不再列出姓名参数。 |
 | [0.1.16](docs/release-notes-0.1.16.md) | 历法换算标明干支与生肖的换年依据，交节日列出交节时刻，方便区分历日干支与出生三柱。官网新增四种语言的可复制试问和立春示例。 |
 | [0.1.15](docs/release-notes-0.1.15.md) | 依赖安全更新：MCP SDK 升级到 2.6.0、zod 升级到 4.6.7；远程服务的请求体上限由 256 KiB 降为 64 KiB、一批请求最多 100 条，单次工具调用的参数最多 64 个元素；2026-07-28 协议的请求必须带 `MCP-Protocol-Version` 请求头。排盘结果不变。 |
 | [0.1.14](docs/release-notes-0.1.14.md) | `bazi_basic` 的 `gender` 与 `hour` 改为可选：省略性别照常排盘；省略时辰时不取任何默认时辰，只列北京标准时当日各时段成立的年柱、月柱、日柱。其余工具不变。 |
