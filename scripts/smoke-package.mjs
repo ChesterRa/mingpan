@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { productionPackages } from "./production-lock.mjs";
 
 const run = promisify(execFile);
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -38,7 +39,7 @@ try {
   assert.equal(lock.lockfileVersion, 3, "Expected a v3 npm lockfile");
   assert.equal(lock.version, manifest.version);
   assert.deepEqual(lock.packages[""].dependencies, manifest.dependencies);
-  const production = Object.fromEntries(Object.entries(lock.packages).filter(([, entry]) => !entry.dev));
+  const production = productionPackages(lock.packages);
   for (const [name, version] of Object.entries(manifest.dependencies)) {
     assert.equal(version, production[`node_modules/${name}`]?.version, `Expected pinned ${name}`);
   }
